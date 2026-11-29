@@ -45,6 +45,19 @@ function clusterIcon(count: number) {
   });
 }
 
+/** Story 23.2: địa điểm vừa tìm — đường (có khung bao) hoặc 1 điểm (kiệt, số nhà, tòa nhà). */
+export interface MapFocus {
+  coordinates: [number, number]; // [kinh độ, vĩ độ]
+  extent?: [number, number, number, number]; // [minLng, minLat, maxLng, maxLat]
+  label: string;
+}
+// Chấm đỏ có viền trắng — khác bong bóng giá căn (navy / xanh) để không nhầm là 1 căn
+const focusIcon = L.divIcon({
+  className: '',
+  iconSize: [18, 18],
+  html: '<span class="block w-full h-full rounded-full bg-rose-600 border-[3px] border-white ring-4 ring-rose-600/30 shadow-md"></span>',
+});
+
 export interface MapView {
   bbox: string; // "minLng,minLat,maxLng,maxLat" (Story 15.3)
   center: L.LatLng;
@@ -59,18 +72,20 @@ interface ApartmentMapProps {
   pois?: Poi[]; // Story 15.4: tiện ích đang bật
   fitToPins?: boolean; // Story 15.3: false khi tìm theo khung nhìn → bản đồ đứng yên
   onViewChange?: (view: MapView) => void;
+  focus?: MapFocus | null; // Story 23.2
 }
 
 /**
  * Bản đồ căn hộ (Story 11.2) — gọi Leaflet trực tiếp, không cần react-leaflet. Ghim gần nhau gom theo ô lưới 60px
  * (utils/mapCluster); bấm cụm → phóng to vào cụm, cụm toàn căn trùng toạ độ (ước lượng theo tâm quận) → mở danh sách.
  */
-const ApartmentMap: React.FC<ApartmentMapProps> = ({ pins, selectedIds, onSelect, landmark, pois = [], fitToPins = true, onViewChange }) => {
+const ApartmentMap: React.FC<ApartmentMapProps> = ({ pins, selectedIds, onSelect, landmark, pois = [], fitToPins = true, onViewChange, focus }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const landmarkLayerRef = useRef<L.LayerGroup | null>(null);
   const poiLayerRef = useRef<L.LayerGroup | null>(null);
+  const focusLayerRef = useRef<L.LayerGroup | null>(null);
   const userPosRef = useRef<L.LatLng | null>(null); // Vị trí GPS gần nhất (15.1) — chỉ để tính khoảng cách tới tiện ích
   const viewChangeRef = useRef(onViewChange);
   viewChangeRef.current = onViewChange;
@@ -91,6 +106,7 @@ const ApartmentMap: React.FC<ApartmentMapProps> = ({ pins, selectedIds, onSelect
     landmarkLayerRef.current = L.layerGroup().addTo(map);
     poiLayerRef.current = L.layerGroup().addTo(map);
     layerRef.current = L.layerGroup().addTo(map); // Bong bóng giá nằm trên cùng
+    focusLayerRef.current = L.layerGroup().addTo(map); // Story 23.2: ghim địa điểm vừa tìm
     map.on('zoomend', () => setZoomVersion((version) => version + 1));
     map.on('moveend', () => viewChangeRef.current?.({ bbox: map.getBounds().toBBoxString(), center: map.getCenter(), zoom: map.getZoom() }));
     // Chạm vùng trống → thu ghim đã tản; phóng to / thu nhỏ → bỏ tản ngay (vị trí pixel đổi)
@@ -120,6 +136,28 @@ const ApartmentMap: React.FC<ApartmentMapProps> = ({ pins, selectedIds, onSelect
     layer.clearLayers();
     if (landmark) map.fitBounds(drawLandmark(layer, landmark), { padding: [24, 24] });
   }, [landmarkKey]);
+
+  // Story 23.2: bay sát địa điểm vừa chọn — đường: canh vừa đúng đoạn đường; điểm: phóng mức 17. Giảm chuyển động → nhảy thẳng
+  const focusKey = focus ? focus.coordinates.join(',') : '';
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = focusLayerRef.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+    if (!focus) return;
+    const [lng, lat] = focus.coordinates;
+    // Tên lấy từ OSM (ai cũng sửa được) → đưa vào dạng chữ, KHÔNG để Leaflet chèn HTML (chống XSS)
+    const tooltip = document.createElement('span');
+    tooltip.textContent = focus.label;
+    L.marker([lat, lng], { icon: focusIcon, interactive: false, keyboard: false })
+      .bindTooltip(tooltip, { permanent: true, direction: 'top', offset: [0, -12], className: 'font-semibold' })
+      .addTo(layer);
+    const animate = !prefersReducedMotion();
+    if (focus.extent) {
+      const [west, south, east, north] = focus.extent;
+      map.fitBounds([[south, west], [north, east]], { padding: [32, 32], maxZoom: 18, animate });
+    } else map.flyTo([lat, lng], 17, { animate, duration: 0.8 });
+  }, [focusKey]);
 
   // Story 15.4: tiện ích đang bật; chạm → khoảng cách tới vị trí GPS của bạn, không có thì tới điểm mốc đang tìm
   const landmarkRef = useRef(landmark);

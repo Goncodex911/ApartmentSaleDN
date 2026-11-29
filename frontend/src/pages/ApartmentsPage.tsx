@@ -4,10 +4,10 @@ import { useApp } from '../components/layout/AppShell.js';
 import { PullIndicator } from '../components/layout/PullIndicator.js';
 import { usePullToRefresh } from '../hooks/usePullToRefresh.js';
 import { tapFeedback } from '../utils/haptics.js';
-import { Apartment, MapPin, apartmentApi } from '../api/apartmentApi.js';
-import { useApartmentSearch, EMPTY_FILTERS, countActiveFilters, applyRealtime } from '../hooks/useApartmentSearch.js';
+import { Apartment, apartmentApi } from '../api/apartmentApi.js';
+import { useApartmentSearch, EMPTY_FILTERS, countActiveFilters, applyRealtime, filtersToSearch } from '../hooks/useApartmentSearch.js';
 import { APARTMENT_REALTIME, RealtimeMessage } from '../api/realtimeStream.js';
-import { activeChips } from '../components/apartment/filterChips.js';
+import { ActiveFilterChips } from '../components/apartment/ActiveFilterChips.js';
 import { ApartmentCard } from '../components/apartment/ApartmentCard.js';
 import { ApartmentDetailModal } from '../components/apartment/ApartmentDetailModal.js';
 import { FilterSheet } from '../components/apartment/FilterSheet.js';
@@ -24,23 +24,19 @@ import { MissingInfoBanner } from '../components/apartment/MissingInfoBanner.js'
 import { useConfirm } from '../components/layout/ConfirmProvider.js';
 import { toast } from 'sonner';
 
-// Story 11.2: bản đồ + Leaflet chỉ tải khi bấm "Bản đồ" lần đầu
-const MapPanel = lazy(() => import('../components/map/MapPanel.js'));
 // Story 19.11: form thêm / sửa căn tải khi mở
 const ApartmentModal = lazy(() => import('../components/apartment/ApartmentModal.js').then((m) => ({ default: m.ApartmentModal })));
 
 export const ApartmentsPage: React.FC = () => {
   const { user: currentUser, openQuickPaste, openSubmit } = useApp(); // AppShell: người dùng + hộp Nhập tin AI / Đăng tin dùng chung
   const [view, setView] = useState<ListingView>(readListingView);
-  const [mapTotal, setMapTotal] = useState(0); // Story 19.7: chế độ Bản đồ đếm theo số ghim
   const confirm = useConfirm(); // Story 22.2
-  // Story 19.7: chế độ Bản đồ không tải danh sách (bản đồ tự tìm theo cùng điều kiện)
-  const { apartments, liveTags, pagination, status, query, filters, aiSummary, search, applyFilters, setPage, reload, removeApartment } =
-    useApartmentSearch(view !== 'map');
+  const { apartments, liveTags, pagination, status, query, filters, aiSummary, search, applyFilters, setPage, reload, removeApartment, searchString } =
+    useApartmentSearch();
   const pullState = usePullToRefresh(reload); // Story 9.4: kéo xuống ở đầu trang để tải lại (app đã cài)
   const location = useLocation();
   const navigate = useNavigate();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useState(query);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedApartment, setSelectedApartment] = useState<Apartment | null>(null);
   const [editingApartment, setEditingApartment] = useState<Apartment | null | undefined>(undefined); // undefined = đóng form
@@ -50,18 +46,9 @@ export const ApartmentsPage: React.FC = () => {
     tapFeedback();
     if (!tour.toggle({ id, label })) toast.warning('Tối đa 4 căn mỗi lộ trình');
   };
-  const tourAction = (pin: MapPin) => (
-    <button
-      type="button"
-      onClick={() => pickForTour(pin._id, formatVnd(pin.price))}
-      className="w-full h-11 rounded-xl border border-indigo-200 bg-indigo-50 text-sm font-semibold text-indigo-700"
-    >
-      {tour.isPicked(pin._id) ? 'Bỏ khỏi lộ trình' : 'Thêm vào lộ trình'}
-    </button>
-  );
-
   const changeView = (next: ListingView) => {
     tapFeedback();
+    if (next === 'map') return navigate(`/map${searchString}`); // Story 23.1: trang bản đồ riêng, mang theo bộ lọc
     setView(next);
     saveListingView(next);
   };
@@ -97,21 +84,20 @@ export const ApartmentsPage: React.FC = () => {
     (location.state as { openApartmentId?: string } | null)?.openApartmentId || new URLSearchParams(location.search).get('id') || undefined;
   useEffect(() => {
     if (!openApartmentId) return;
-    navigate(location.pathname, { replace: true, state: null }); // Xoá state & ?id để quay lại / tải lại không mở lần nữa
+    // Xoá state & ?id để quay lại / tải lại không mở lần nữa — giữ bộ lọc trên URL (Story 23.1)
+    navigate({ pathname: location.pathname, search: filtersToSearch(filters, query).toString() }, { replace: true, state: null });
     openById(openApartmentId);
   }, [openApartmentId]); // Chỉ chạy khi có mã căn mới
   // Story 21.6: bấm thông báo "Còn N căn thiếu thông tin" → bật sẵn bộ lọc
   const fromDigest = Boolean((location.state as { missingInfo?: boolean } | null)?.missingInfo);
   useEffect(() => {
     if (!fromDigest) return;
-    navigate(location.pathname, { replace: true, state: null });
     applyFilters({ ...filters, missingInfo: true });
   }, [fromDigest]);
 
   const isManager = currentUser?.role === 'MANAGER' || currentUser?.role === 'ADMIN';
   const gridClass = view === 'cards' ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3' : 'grid grid-cols-1 gap-2 lg:grid-cols-2';
   const filterCount = countActiveFilters(filters);
-  const chips = activeChips(filters);
 
   const handleDelete = async (id: string) => {
     const ok = await confirm({ title: 'Chuyển căn vào Thùng rác?', description: 'Admin có thể khôi phục trong 30 ngày.', confirmText: 'Xóa căn', tone: 'danger' });
@@ -133,12 +119,11 @@ export const ApartmentsPage: React.FC = () => {
   return (
     <>
       <PullIndicator {...pullState} />
-      {/* --map-extra: hàng chip lọc chiếm thêm 44px → bản đồ thấp lại tương ứng (index.css .h-map) */}
-      <main className="max-w-5xl mx-auto px-4 pt-4 pb-app space-y-3" style={{ '--map-extra': query || chips.length ? '44px' : '0px' } as React.CSSProperties}>
+      <main className="max-w-5xl mx-auto px-4 pt-4 pb-app space-y-3">
         <AnnouncementBanner /> {/* Story 16.9: thông báo chung từ Admin */}
         <MissingInfoBanner active={filters.missingInfo} onToggle={(on) => applyFilters({ ...filters, missingInfo: on })} refreshKey={pagination.total} />{/* Story 21.4 */}
         <ListingsHeader
-          total={view === 'map' ? mapTotal : pagination.total}
+          total={pagination.total}
           view={view}
           onViewChange={changeView}
           tourActive={tour.active}
@@ -179,29 +164,9 @@ export const ApartmentsPage: React.FC = () => {
           </button>
         </div>
 
-        {(query || chips.length > 0) && (
-          <div className="flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4">
-            {query && (
-              <button onClick={clearSearch} className="shrink-0 h-10 px-3 flex items-center gap-1 rounded-full bg-slate-200 text-sm text-slate-800">
-                "{query}"{aiSummary && ` → ${aiSummary}`} <X className="w-3.5 h-3.5" aria-hidden />
-              </button>
-            )}
-            {chips.map((chip) => (
-              <button key={chip.key} onClick={() => { tapFeedback(); applyFilters({ ...filters, ...chip.clear }); }} className="shrink-0 h-10 px-3 flex items-center gap-1 rounded-full bg-indigo-50 text-sm text-indigo-800">
-                {chip.label} <X className="w-3.5 h-3.5" aria-hidden />
-              </button>
-            ))}
-            {chips.length > 1 && (
-              <button onClick={() => applyFilters(EMPTY_FILTERS)} className="shrink-0 h-10 px-2 text-sm text-slate-600 underline">Xóa tất cả</button>
-            )}
-          </div>
-        )}
+        <ActiveFilterChips filters={filters} query={query} aiSummary={aiSummary} onApply={applyFilters} onClearQuery={clearSearch} />
 
-        {view === 'map' ? (
-          <Suspense fallback={<div className="-mx-4 sm:mx-0 h-map bg-slate-200/70 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
-            <MapPanel filters={filters} query={query} hasFilters={filterCount > 0} onClearFilters={() => applyFilters(EMPTY_FILTERS)} onOpen={openById} pinActions={tourAction} onCount={setMapTotal} onFiltersChange={applyFilters} />
-          </Suspense>
-        ) : status === 'loading' ? (
+        {status === 'loading' ? (
           // Story 12.5: khung chờ đúng hình thẻ của kiểu xem đang chọn
           <div className={gridClass} aria-busy="true" aria-label="Đang tải bảng hàng">
             {[0, 1, 2, 3].map((i) => <ApartmentCardSkeleton key={i} layout={view === 'cards' ? 'card' : 'list'} />)}
@@ -246,14 +211,14 @@ export const ApartmentsPage: React.FC = () => {
           </div>
         )}
 
-        {view !== 'map' && pagination.totalPages > 1 && status === 'ready' && (
+        {pagination.totalPages > 1 && status === 'ready' && (
           <div className="flex items-center justify-center gap-3 pt-2">
             <Button variant="outline" disabled={pagination.page <= 1} onClick={() => setPage(pagination.page - 1)}>Trước</Button>
             <span className="text-sm text-slate-700">{pagination.page} / {pagination.totalPages}</span>
             <Button variant="outline" disabled={pagination.page >= pagination.totalPages} onClick={() => setPage(pagination.page + 1)}>Sau</Button>
           </div>
         )}
-        {tour.active && view !== 'map' && <div className="h-16" aria-hidden />}
+        {tour.active && <div className="h-16" aria-hidden />}
       </main>
 
       <TourControls tour={tour} />

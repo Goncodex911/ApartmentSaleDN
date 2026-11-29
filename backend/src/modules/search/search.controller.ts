@@ -129,8 +129,10 @@ export class SearchController {
   /** GET /api/v1/apartments/search/geo/suggest?q= — gợi ý địa chỉ khi gõ trong form (Story 21.1) */
   static geoSuggest = asyncHandler(async (req, res) => {
     const query = text(req.query.q)?.trim() ?? '';
-    if (query.length < 3 || query.length > 120) throw { status: 400, message: 'Nhập từ 3 đến 120 ký tự để gợi ý địa chỉ' };
-    res.status(200).json({ success: true, data: await suggestPlaces(query) });
+    const kind = req.query.kind === 'street' ? 'street' : undefined; // Story 23.2: trang Bản đồ ưu tiên tên đường
+    const minLength = kind ? 2 : 3;
+    if (query.length < minLength || query.length > 120) throw { status: 400, message: `Nhập từ ${minLength} đến 120 ký tự để gợi ý địa chỉ` };
+    res.status(200).json({ success: true, data: await suggestPlaces(query, kind) });
   });
 
   /** GET /api/v1/apartments/search/missing-count — số căn còn thiếu thông tin theo quyền xem (Story 21.4) */

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Apartment, apartmentApi, Pagination } from '../api/apartmentApi.js';
 import { APARTMENT_REALTIME, RealtimeData, RealtimeMessage } from '../api/realtimeStream.js';
 
@@ -97,14 +98,58 @@ export function toParams(f: ApartmentFilterValues, page: number) {
 }
 
 /**
+ * Story 23.1: bộ lọc + từ khóa ↔ query string (chỉ ghi giá trị khác mặc định) → Bảng hàng và trang Bản đồ dùng chung,
+ * tải lại / gửi link vẫn giữ bộ lọc. Giá trị lạ trên URL: backend tự bỏ qua mã không có trong danh mục.
+ */
+export function filtersToSearch(f: ApartmentFilterValues, query: string): URLSearchParams {
+  const params = new URLSearchParams();
+  if (query) params.set('q', query);
+  for (const [key, empty] of Object.entries(EMPTY_FILTERS) as [keyof ApartmentFilterValues, unknown][]) {
+    const value = f[key];
+    if (key === 'place') {
+      if (f.place) params.set('place', `${f.place.lat},${f.place.lng},${f.place.name}`);
+    } else if (Array.isArray(value)) {
+      if (value.length) params.set(key, value.join(','));
+    } else if (typeof empty === 'boolean') {
+      if (value) params.set(key, '1');
+    } else if (value && value !== empty) params.set(key, String(value));
+  }
+  return params;
+}
+
+export function filtersFromSearch(params: URLSearchParams): { filters: ApartmentFilterValues; query: string } {
+  const filters: Record<string, unknown> = { ...EMPTY_FILTERS };
+  for (const [key, empty] of Object.entries(EMPTY_FILTERS)) {
+    const raw = params.get(key);
+    if (raw === null) continue;
+    if (key === 'place') {
+      const [lat, lng, ...name] = raw.split(',');
+      if (Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) filters.place = { lat: Number(lat), lng: Number(lng), name: name.join(',').slice(0, 100) || 'Địa điểm' };
+    } else if (Array.isArray(empty)) filters[key] = raw.split(',').filter(Boolean);
+    else if (typeof empty === 'boolean') filters[key] = raw === '1';
+    else filters[key] = raw.slice(0, 100);
+  }
+  return { filters: filters as ApartmentFilterValues, query: (params.get('q') || '').slice(0, 300) };
+}
+
+/** Bộ lọc lấy từ URL (nguồn duy nhất) — đổi bộ lọc = thay URL (replace, không làm đầy lịch sử Back). */
+export function useFilterParams() {
+  const [params, setParams] = useSearchParams();
+  const key = params.toString();
+  const { filters, query } = useMemo(() => filtersFromSearch(new URLSearchParams(key)), [key]);
+  const applyFilters = useCallback((next: ApartmentFilterValues) => setParams(filtersToSearch(next, query), { replace: true }), [query, setParams]);
+  const search = useCallback((text: string) => setParams(filtersToSearch(filters, text.trim()), { replace: true }), [filters, setParams]);
+  return { filters, query, applyFilters, search, searchString: key ? `?${key}` : '' };
+}
+
+/**
  * Tải bảng hàng theo ô tìm kiếm + bộ lọc (Epic 4).
  * - Chỉ có câu tìm: dùng tìm kiếm câu tự nhiên (hiểu "studio hải châu dưới 6tr"); backend tự giữ các từ khóa
  *   AI không bóc được (VD tên phường "Mỹ An") để lọc thêm. Lỗi (VD quá giới hạn) → tìm theo từ khóa.
  * - Có cả câu tìm và bộ lọc: tìm theo từ khóa kết hợp bộ lọc.
  */
-export function useApartmentSearch(enabled = true) {
-  const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState<ApartmentFilterValues>(EMPTY_FILTERS);
+export function useApartmentSearch() {
+  const { filters, query, applyFilters: applyToUrl, search: searchToUrl, searchString } = useFilterParams();
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const quietReload = useRef(false); // Story 12.5: tải lại ngầm (kéo làm mới, có mạng lại) → giữ danh sách cũ, không nháy khung chờ
@@ -115,8 +160,6 @@ export function useApartmentSearch(enabled = true) {
   const [liveTags, setLiveTags] = useState<Record<string, LiveTag>>({});
 
   useEffect(() => {
-    // Story 19.7: chế độ Bản đồ không hiện danh sách → không tải (không tốn lượt Gemini); quay lại danh sách mới tải
-    if (!enabled) return;
     let cancelled = false; // Bỏ kết quả của request cũ khi người dùng đổi điều kiện nhanh
     const params = toParams(filters, page);
 
@@ -146,17 +189,17 @@ export function useApartmentSearch(enabled = true) {
     return () => {
       cancelled = true;
     };
-  }, [query, filters, page, reloadKey, enabled]);
+  }, [query, filters, page, reloadKey]);
 
   const search = useCallback((text: string) => {
-    setQuery(text.trim());
+    searchToUrl(text);
     setPage(1);
-  }, []);
+  }, [searchToUrl]);
 
   const applyFilters = useCallback((next: ApartmentFilterValues) => {
-    setFilters(next);
+    applyToUrl(next);
     setPage(1);
-  }, []);
+  }, [applyToUrl]);
 
   const reload = useCallback(() => {
     quietReload.current = true;
@@ -186,5 +229,5 @@ export function useApartmentSearch(enabled = true) {
 
   const removeApartment = useCallback((id: string) => setApartments((list) => list.filter((item) => item._id !== id)), []);
 
-  return { apartments, liveTags, pagination, status, query, filters, aiSummary, search, applyFilters, setPage, reload, removeApartment };
+  return { apartments, liveTags, pagination, status, query, filters, aiSummary, search, applyFilters, setPage, reload, removeApartment, searchString };
 }

@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapPin, Poi, PoiGroup, apartmentApi } from '../../api/apartmentApi.js';
+import { GeoPlace, MapPin, Poi, PoiGroup, apartmentApi } from '../../api/apartmentApi.js';
 import { ApartmentFilterValues } from '../../hooks/useApartmentSearch.js';
 import { useMapPins } from '../../hooks/useMapPins.js';
-import ApartmentMap, { MapView } from './ApartmentMap.js';
+import ApartmentMap, { MapFocus, MapView } from './ApartmentMap.js';
 import { MapQuickCard } from './MapQuickCard.js';
 import { PoiChips } from './PoiChips.js';
-import { Search, WifiOff } from 'lucide-react';
+import { CircleDot, Search, WifiOff } from 'lucide-react';
 import { AddressSearchField } from '../apartment/AddressSearchField.js';
 
 interface MapPanelProps {
@@ -65,6 +65,8 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
   const anchorRef = useRef<MapView | null>(null); // Khung nhìn của lần tải ghim gần nhất
   const viewRef = useRef<MapView | null>(null);
   const autoTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [focus, setFocus] = useState<MapFocus | null>(null); // Story 23.2: địa điểm vừa tìm
+  const focusSearch = useRef(false); // Bay tới địa điểm xong → tự hiện căn trong khung mới
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -80,6 +82,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
   useEffect(() => {
     setBbox(undefined);
     setShowSearchHere(false);
+    setFocus(null);
     anchorRef.current = null;
   }, [filters, query]);
   useEffect(() => () => clearTimeout(autoTimer.current), []);
@@ -107,6 +110,11 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
   const onViewChange = useCallback(
     (view: MapView) => {
       viewRef.current = view;
+      if (focusSearch.current) {
+        focusSearch.current = false;
+        searchHere(); // Story 23.2: không cần bấm "Tìm ở khu vực này" sau khi bay tới địa điểm
+        return;
+      }
       const anchor = anchorRef.current;
       if (!anchor) return void (anchorRef.current = view); // Lần di chuyển đầu (bản đồ tự canh khung) làm mốc
       const moved = anchor.center.distanceTo(view.center) > MOVE_THRESHOLD_M || Math.abs(anchor.zoom - view.zoom) >= 2;
@@ -121,6 +129,13 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
   // Story 22.6: địa điểm tìm trên bản đồ → lọc bán kính (thay điểm mốc định sẵn); bản đồ tự canh vừa vòng tròn (15.4)
   const setPlace = (place: ApartmentFilterValues['place'], radiusKm = filters.radiusKm || '2') =>
     onFiltersChange({ ...filters, place, landmark: '', landmarkName: '', radiusKm });
+  // Story 23.2: chọn địa chỉ → bay sát + hiện căn quanh đó; đang lọc bán kính thì chỉ đổi tâm vòng tròn
+  const pickPlace = (place: GeoPlace) => {
+    const label = place.label.replace(/^Đường\s+/i, '');
+    if (filters.place) return setPlace({ name: label, lng: place.coordinates[0], lat: place.coordinates[1] });
+    focusSearch.current = true;
+    setFocus({ coordinates: place.coordinates, extent: place.extent, label });
+  };
 
   const showAll = () => {
     setBbox(undefined);
@@ -133,19 +148,30 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
   // Thẻ xem nhanh nằm NGOÀI khung bản đồ: các lớp Leaflet có z-index 400–1000 sẽ che mất bảng trượt
   return (
     <>
-      <div className="relative -mx-4 sm:mx-0 h-map sm:rounded-2xl overflow-hidden border-y sm:border border-slate-200 isolate">
-        <ApartmentMap pins={pins} selectedIds={selectedIds} onSelect={setSelectedIds} landmark={landmark} pois={visiblePois} fitToPins={!bbox} onViewChange={onViewChange} />
+      <div className="relative h-full sm:rounded-2xl overflow-hidden border-y sm:border border-slate-200 isolate">
+        <ApartmentMap pins={pins} selectedIds={selectedIds} onSelect={setSelectedIds} landmark={landmark} pois={visiblePois} fitToPins={!bbox} onViewChange={onViewChange} focus={focus} />
         {/* Story 22.6: nổi trên cả lớp "không có căn" (z-1100) để vẫn tìm lại được */}
         <div className="absolute left-2 right-[60px] top-2 z-[1150]">
           <AddressSearchField
             key={filters.place ? 'place' : 'none'} // Chọn / bỏ địa điểm → ô làm mới (tên đã hiện ở chip "Gần … · N km")
-            placeholder="Tìm địa điểm: đường, tòa nhà, link Google Maps"
-            onPick={(place) => setPlace({ name: place.label, lng: place.coordinates[0], lat: place.coordinates[1] })}
+            placeholder="Tìm tên đường, kiệt hoặc dán link Google Maps"
+            kind="street"
+            minChars={2}
+            onPick={pickPlace}
           />
         </div>
         <PoiChips active={poiGroups} onToggle={togglePoi} />
 
         <div className="absolute left-2 right-[60px] top-[108px] z-[900] flex flex-col items-start gap-1.5 pointer-events-none">
+          {focus && !filters.place && (
+            <button
+              type="button"
+              onClick={() => setPlace({ name: focus.label, lng: focus.coordinates[0], lat: focus.coordinates[1] })}
+              className="pointer-events-auto min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-full bg-white text-sm font-semibold text-indigo-700 shadow-md border border-slate-200 active:bg-slate-100 transition-colors duration-150"
+            >
+              <CircleDot className="w-4 h-4" aria-hidden /> Lọc trong bán kính
+            </button>
+          )}
           {filters.place && (
             <div role="radiogroup" aria-label="Bán kính quanh địa điểm" className="pointer-events-auto flex gap-1.5">
               {RADIUS_KM.map((km) => (

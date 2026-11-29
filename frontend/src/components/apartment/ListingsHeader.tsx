@@ -2,7 +2,8 @@ import React from 'react';
 import { LayoutGrid, List, Map as MapIcon, Plus, Route } from 'lucide-react';
 import { Button } from '../ui/Button.js';
 
-// Story 12.2: 3 kiểu xem trong 1 nhóm nút, nhớ lâu dài (localStorage); người mới mặc định Thẻ ảnh
+// Story 12.2: 3 kiểu xem trong 1 nhóm nút, nhớ lâu dài (localStorage); người mới mặc định Thẻ ảnh.
+// Story 23.1: "Bản đồ" mở trang riêng /map → chỉ nhớ Thẻ ảnh / Danh sách gọn (ai từng lưu "map" → về Thẻ ảnh)
 export type ListingView = 'cards' | 'list' | 'map';
 const VIEWS = [
   { key: 'cards', icon: LayoutGrid, label: 'Thẻ ảnh' },
@@ -14,7 +15,7 @@ const VIEW_KEY = 'apartments.view';
 export const readListingView = (): ListingView => {
   try {
     const saved = localStorage.getItem(VIEW_KEY);
-    return saved === 'list' || saved === 'map' ? saved : 'cards';
+    return saved === 'list' ? 'list' : 'cards';
   } catch {
     return 'cards';
   }
