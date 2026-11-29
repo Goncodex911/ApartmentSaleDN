@@ -169,6 +169,7 @@ export interface SystemSettings {
   zaloOaUrl: string;
   telegramSources: TelegramSource[];
   alertThresholds: AlertThresholds; // Story 16.5
+  missingInfoDigest: boolean; // Story 21.6
   envFallbackCount: number; // Số nhóm đang lấy từ biến môi trường (khi trên web chưa thêm nhóm nào)
 }
 const settingsUrl = '/admin/settings';
@@ -176,7 +177,7 @@ const sourceUrl = (chatId: string) => `${settingsUrl}/telegram-sources/${encodeU
 
 export const adminApi = {
   getSettings: async (): Promise<SystemSettings> => (await apiClient.get(settingsUrl)).data.data,
-  updateSettings: async (data: Partial<Pick<SystemSettings, 'reviewPolicy' | 'hotline' | 'zaloOaUrl' | 'alertThresholds'>>): Promise<SystemSettings> =>
+  updateSettings: async (data: Partial<Pick<SystemSettings, 'reviewPolicy' | 'hotline' | 'zaloOaUrl' | 'alertThresholds' | 'missingInfoDigest'>>): Promise<SystemSettings> =>
     (await apiClient.put(settingsUrl, data)).data.data,
   addTelegramSource: async (data: { name: string; chatId: string }): Promise<SystemSettings> => (await apiClient.post(`${settingsUrl}/telegram-sources`, data)).data.data,
   toggleTelegramSource: async (chatId: string, active: boolean): Promise<SystemSettings> => (await apiClient.patch(sourceUrl(chatId), { active })).data.data,

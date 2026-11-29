@@ -65,6 +65,9 @@ export interface GeoPlace {
   detail?: string;
   coordinates: [number, number]; // [kinh độ, vĩ độ]
   source: 'OSM' | 'GOOGLE_LINK' | 'PLUS_CODE';
+  street?: string; // Story 21.1: gợi ý điền sẵn ô form
+  ward?: string;
+  zone?: string;
 }
 
 // Story 15.4: điểm mốc đang tìm (tâm + bán kính) & tiện ích Đà Nẵng trên bản đồ
@@ -86,6 +89,14 @@ export interface Poi {
   nameEn: string;
   group: PoiGroup;
   coordinates: [number, number];
+}
+
+export type MissingField = 'ADDRESS' | 'TYPE' | 'PRICE';
+export interface MissingCount {
+  total: number;
+  address: number;
+  type: number;
+  price: number;
 }
 
 export interface Apartment {
@@ -164,6 +175,7 @@ export interface Apartment {
   status: 'AVAILABLE' | 'UPCOMING' | 'DEPOSITED' | 'RENTED';
   availableDate?: string;
   needsReview?: boolean; // Chỉ Quản lý/Admin nhận được (backend ẩn với CTV)
+  missingFields?: MissingField[]; // Story 21.4: thông tin quan trọng còn thiếu (mọi vai trò)
   lease?: Lease; // Story 11.5 — chỉ Quản lý/Admin nhận được
   reviewReason?: string;
   distanceKm?: number;
@@ -206,6 +218,11 @@ export const apartmentApi = {
 
   // Story 11.2: ghim bản đồ theo cùng bộ lọc (tối đa 500 căn, dữ liệu nhẹ)
   // natural: hiểu câu tự nhiên như danh sách (Story 19.7) — route riêng có giới hạn tần suất vì gọi Gemini
+  getMissingCount: async (): Promise<MissingCount> => (await apiClient.get('/apartments/search/missing-count')).data.data,
+
+  suggestGeo: async (q: string, signal: AbortSignal): Promise<GeoPlace[]> =>
+    (await apiClient.get('/apartments/search/geo/suggest', { params: { q }, signal })).data.data,
+
   searchGeo: async (q: string): Promise<GeoPlace[]> => (await apiClient.get('/apartments/search/geo', { params: { q } })).data.data,
 
   getMapPins: async (params: Record<string, any> = {}, natural = false): Promise<MapPinsResult> => {

@@ -25,6 +25,7 @@ export interface ISystemConfig {
   zaloOaUrl?: string;
   // Story 16.5: ngưỡng cảnh báo bất thường (Admin chỉnh trong Cấu hình)
   alertThresholds?: { ownerContactPerHour: number; deletesPer10Min: number };
+  missingInfoDigest?: boolean; // Story 21.6: nhắc Quản lý căn thiếu thông tin mỗi ngày (mặc định bật)
   updatedAt?: Date;
 }
 
@@ -47,6 +48,7 @@ const systemConfigSchema = new Schema<ISystemConfig>(
       ownerContactPerHour: { type: Number, default: 30 },
       deletesPer10Min: { type: Number, default: 5 },
     },
+    missingInfoDigest: { type: Boolean, default: true },
   },
   { timestamps: { createdAt: false, updatedAt: true }, collection: 'system_config', versionKey: false }
 );

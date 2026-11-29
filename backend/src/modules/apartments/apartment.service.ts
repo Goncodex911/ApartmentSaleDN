@@ -2,6 +2,7 @@ import { Apartment, IApartment, buildStatusFilter, isPrivilegedRole } from './ap
 import { CreateApartmentInput, UpdateApartmentInput, UpdateStatusInput, AddSubListingInput } from './apartment.validation.js';
 import { uploadBufferToCloudinary } from '../../config/cloudinary.js';
 import { prepareLocation, withStreet } from './apartment-location.js';
+import { missingFields } from './missing-info.js';
 import { Types } from 'mongoose';
 import { maskPhone, maskPhonesInText, escapeRegex } from '../../utils/phone-text.js';
 import { LeadMatchingService } from '../leads/lead-matching.service.js';
@@ -10,7 +11,7 @@ import { buildLease, extendLease } from './apartment-lease.js';
 import { AuditActor, AuditService } from '../audit/audit.service.js';
 import { diffFields, snapshotFields } from '../audit/audit-diff.js';
 import { closeOpenReports, refreshVerification, TRUST_STEP } from '../reports/report-closing.js';
-import type { ReportReason } from '../reports/listing-report.model.js';
+import { REPORT_REASONS, type ReportReason } from '../reports/listing-report.model.js';
 import { isValidDanangCoordinates } from '../../utils/google-maps.js';
 
 // Story 13.3: đối tượng ghi nhật ký
@@ -51,6 +52,9 @@ export class ApartmentService {
     delete item.deposit;
     delete item.commission;
     item.location = withStreet(item.location);
+    // Story 21.4: tính TRƯỚC khi xóa reviewReason của CTV (cờ "Chưa rõ loại căn" nằm ở đó)
+    const missing = missingFields(item);
+    if (missing.length) item.missingFields = missing;
     if (isPrivilegedRole(role)) return item;
 
     const maskContact = (contact?: { phone?: string; note?: string }) =>
@@ -153,8 +157,11 @@ export class ApartmentService {
     if (apartment.price !== before.price) fixed.push('PRICE_CHANGED');
     if (JSON.stringify(apartment.images) !== before.images) fixed.push('WRONG_PHOTOS');
     if (JSON.stringify([apartment.ownerContact?.phone, apartment.ownerContact?.name]) !== before.owner) fixed.push('UNREACHABLE');
+    // Story 21.7: đề xuất bổ sung tự đóng KHÔNG cộng điểm khi căn đã đủ thông tin (người khác bổ sung) hoặc hết trống
+    if (taken || !missingFields(apartment).length) await closeOpenReports(apartment._id, actorId, 'RESOLVED', { reasons: ['MISSING_INFO'] });
     if (!taken && !fixed.length) return;
-    const closed = await closeOpenReports(apartment._id, actorId, 'RESOLVED', { reasons: taken ? undefined : fixed, trustDelta: TRUST_STEP });
+    const reportReasons = REPORT_REASONS.filter((reason) => reason !== 'MISSING_INFO');
+    const closed = await closeOpenReports(apartment._id, actorId, 'RESOLVED', { reasons: taken ? reportReasons : fixed, trustDelta: TRUST_STEP });
     if (closed) apartment.verification = (await refreshVerification(apartment)).verification; // Đồng bộ bản trong bộ nhớ (đã ghi DB)
   }
 

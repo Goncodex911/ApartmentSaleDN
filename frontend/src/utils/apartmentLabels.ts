@@ -1,4 +1,4 @@
-import { Apartment } from '../api/apartmentApi.js';
+import { Apartment, MissingField } from '../api/apartmentApi.js';
 import { OTHER_ZONE, propertyTypeLabel } from './danang.js';
 
 type MarketInfo = Pick<Apartment, 'minLeaseMonths'> & { attributes: Pick<Apartment['attributes'], 'distanceToBeachM'> };
@@ -6,6 +6,10 @@ type MarketInfo = Pick<Apartment, 'minLeaseMonths'> & { attributes: Pick<Apartme
 /** "600m" / "1,2km" */
 export const beachDistanceText = (meters: number) =>
   meters < 1000 ? `${meters}m` : `${(meters / 1000).toFixed(1).replace('.0', '').replace('.', ',')}km`;
+
+// Story 21.4: tên thông tin còn thiếu — "Thiếu: địa chỉ, giá"
+const MISSING_LABEL: Record<MissingField, string> = { ADDRESS: 'địa chỉ', TYPE: 'loại căn', PRICE: 'giá' };
+export const missingText = (fields: MissingField[] = []) => fields.map((field) => MISSING_LABEL[field]).join(', ');
 
 /** Giá USD đi kèm giá VNĐ: "≈ $760" */
 export const usdText = (usd?: number) => (usd ? `≈ $${new Intl.NumberFormat('en-US').format(usd)}` : '');

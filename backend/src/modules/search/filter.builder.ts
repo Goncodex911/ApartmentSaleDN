@@ -3,6 +3,7 @@ import { IResolvedLocation } from './geocoding.service.js';
 import { buildDiacriticRegex, NEAR_BEACH_CONDITION, POOL_CONDITION, AMENITY_CONDITIONS, NEW_AMENITY_KEYS } from './slang.dictionary.js';
 import { removeVietnameseTones } from '../../utils/vietnamese.js';
 import { buildStatusFilter, isPrivilegedRole } from '../apartments/apartment.model.js';
+import { MISSING_INFO_FILTER } from '../apartments/missing-info.js';
 
 // Khoảng giá 1-chạm theo mặt bằng Đà Nẵng: [tối thiểu, tối đa] VNĐ/tháng ("above_12m" giữ cho link cũ)
 const PRICE_RANGES: Record<string, [number, number?]> = {
@@ -99,6 +100,11 @@ export class FilterBuilder {
           { 'location.geoPrecision': { $exists: false }, 'location.mapUrl': { $in: [null, ''] } },
         ],
       });
+    }
+    // Story 21.4: căn còn thiếu địa chỉ / loại căn / giá (cùng luật với missingFields)
+    if (options.missingInfo) {
+      filter.$and = filter.$and || [];
+      filter.$and.push(MISSING_INFO_FILTER);
     }
     // Story 8.4: chip Khu vực & Loại căn (chọn nhiều) — giá trị đã lọc theo danh mục ở controller
     if (options.zones?.length) filter['location.zone'] = { $in: options.zones };

@@ -20,6 +20,10 @@ import { buildPhoneRegex, matchesTargetListing } from '../src/modules/ingestion/
 import { toTelegramError } from '../src/modules/ingestion/telegram-errors.js';
 import { extractPostTitle } from '../src/modules/ingestion/post-title.js';
 import { compareUnit, unitHintsFromText } from '../src/modules/dedup/unit-signature.js';
+import { MISSING_INFO_FILTER, missingFields, SUGGESTION_KEYS } from '../src/modules/apartments/missing-info.js';
+import { createReportSchema } from '../src/modules/reports/listing-report.validation.js';
+import { toGeoPlace } from '../src/modules/search/geo-search.service.js';
+import { digestBody } from '../src/modules/jobs/missing-info-digest.js';
 
 describe('compareUnit (Story 20.1)', () => {
   const A = { propertyType: 'APARTMENT', bedrooms: 1, area: 45 };
@@ -157,6 +161,77 @@ describe('Căn Studio 0 phòng ngủ (Story 19.6)', () => {
   it('bộ lọc nhận bedrooms = 0', () => {
     expect((FilterBuilder.build({ bedrooms: 0 } as any) as any)['attributes.bedrooms']).toBe(0);
     expect((FilterBuilder.build({} as any) as any)['attributes.bedrooms']).toBeUndefined();
+  });
+});
+
+describe('toGeoPlace — gợi ý Photon (Story 21.1)', () => {
+  const at = (lon: number, lat: number) => ({ coordinates: [lon, lat] as [number, number] });
+  it('đường: bỏ chữ "Đường", phường lấy từ district, suy ra khu vực', () => {
+    const place = toGeoPlace({ geometry: at(108.2429089, 16.0756455), properties: { name: 'Đường Hồ Nghinh', district: 'An Hải', city: 'Đà Nẵng', osm_key: 'highway' } });
+    expect(place).toMatchObject({ label: 'Đường Hồ Nghinh', street: 'Hồ Nghinh', ward: 'An Hải', zone: 'An Hải', detail: 'An Hải · Đà Nẵng', coordinates: [108.242909, 16.075646] });
+  });
+  it('số nhà + đường', () => {
+    const place = toGeoPlace({ geometry: at(108.24, 16.05), properties: { housenumber: '12', street: 'Hồ Nghinh', district: 'An Hải', osm_key: 'place' } });
+    expect(place).toMatchObject({ label: '12 Hồ Nghinh', street: 'Hồ Nghinh' });
+  });
+  it('POI không có đường: giữ tên, không bịa tên đường', () => {
+    expect(toGeoPlace({ geometry: at(108.24, 16.07), properties: { name: 'Công viên Hồ Nghinh', osm_key: 'leisure' } })).toMatchObject({ label: 'Công viên Hồ Nghinh', street: undefined });
+  });
+  it('ngoài Đà Nẵng hoặc không có tên → bỏ', () => {
+    expect(toGeoPlace({ geometry: at(105.85, 21.03), properties: { name: 'Hồ Gươm' } })).toBeNull();
+    expect(toGeoPlace({ geometry: at(108.24, 16.07), properties: {} })).toBeNull();
+  });
+  it('phường không xác định được khu vực → không tự điền khu vực', () => {
+    expect(toGeoPlace({ geometry: at(108.24, 16.07), properties: { name: 'Đường X', district: 'Không rõ', osm_key: 'highway' } })?.zone).toBeUndefined();
+  });
+});
+
+describe('missingFields (Story 21.4)', () => {
+  const full = { price: 7_000_000, location: { street: 'Hồ Nghinh', address: 'K12 Hồ Nghinh' }, attributes: { propertyType: 'APARTMENT' } };
+  it.each([
+    ['đủ thông tin', full, []],
+    ['địa chỉ giữ chỗ', { ...full, location: { address: 'Đang cập nhật địa chỉ' } }, ['ADDRESS']],
+    ['căn cũ chỉ có address thật', { ...full, location: { address: 'K12 Hồ Nghinh' } }, []],
+    ['chưa có loại căn', { ...full, attributes: {} }, ['TYPE']],
+    ['AI chưa rõ loại căn', { ...full, needsReview: true, reviewReason: 'Chưa rõ loại căn (tạm để Căn hộ)' }, ['TYPE']],
+    ['Quản lý đã kiểm tra (hết cờ)', { ...full, needsReview: false, reviewReason: 'Chưa rõ loại căn (tạm để Căn hộ)' }, []],
+    ['giá 0', { ...full, price: 0 }, ['PRICE']],
+    ['giá 0 nhưng có USD', { ...full, price: 0, priceUsd: 500 }, []],
+    ['thiếu cả 3', { price: 0, location: { address: 'Đang cập nhật địa chỉ' }, attributes: {} }, ['ADDRESS', 'TYPE', 'PRICE']],
+  ])('%s', (_name, apartment, expected) => expect(missingFields(apartment as any)).toEqual(expected));
+
+  it('bộ lọc missingInfo dùng chung điều kiện', () => {
+    expect((FilterBuilder.build({ missingInfo: true } as any) as any).$and).toContainEqual(MISSING_INFO_FILTER);
+    expect((FilterBuilder.build({} as any) as any).$and).toBeUndefined();
+  });
+});
+
+describe('Đề xuất bổ sung của CTV (Story 21.7)', () => {
+  const parse = (suggestion: unknown) => createReportSchema.safeParse({ reason: 'MISSING_INFO', suggestion }).success;
+  it('nhận trường hợp lệ', () => {
+    expect(parse({ price: 7_000_000 })).toBe(true);
+    expect(parse({ street: 'Hồ Nghinh', zone: 'An Hải', coordinates: [108.2429, 16.0756] })).toBe(true);
+    expect(parse({ propertyType: 'STUDIO', bedrooms: 0 })).toBe(true);
+  });
+  it('từ chối trường lạ, giá âm, khu vực sai, toạ độ ngoài Đà Nẵng, đề xuất rỗng', () => {
+    expect(parse({ ownerContact: { phone: '0905123456' } })).toBe(false);
+    expect(parse({ status: 'RENTED' })).toBe(false);
+    expect(parse({ price: -1 })).toBe(false);
+    expect(parse({ zone: 'Hà Nội' })).toBe(false);
+    expect(parse({ coordinates: [105.85, 21.03] })).toBe(false);
+    expect(parse({})).toBe(false);
+    expect(createReportSchema.safeParse({ reason: 'MISSING_INFO' }).success).toBe(false);
+  });
+  it('mỗi mã thiếu chỉ mở đúng nhóm trường', () => {
+    expect(SUGGESTION_KEYS.PRICE).toEqual(['price', 'priceUsd']);
+    expect(SUGGESTION_KEYS.TYPE).not.toContain('price');
+  });
+});
+
+describe('digestBody (Story 21.6)', () => {
+  it('bỏ mục bằng 0, giữ thứ tự giá → địa chỉ → loại căn', () => {
+    expect(digestBody({ price: 5, address: 4, type: 3 })).toBe('5 thiếu giá · 4 thiếu địa chỉ · 3 thiếu loại căn');
+    expect(digestBody({ price: 0, address: 2, type: 0 })).toBe('2 thiếu địa chỉ');
   });
 });
 

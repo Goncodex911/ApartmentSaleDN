@@ -3,6 +3,7 @@ import { scanLeaseReminders } from './lease-reminder.service.js';
 import { cleanupSubmissionMedia } from '../submissions/submission-cleanup.js';
 import { TrashService } from '../apartments/trash.service.js';
 import { checkQuotaAlerts } from '../health/quota-meters.js';
+import { sendMissingInfoDigest } from './missing-info-digest.js';
 
 // Bản ghi khoá theo ngày: đảm bảo việc hằng ngày chỉ chạy 1 lần dù nhiều người mở app cùng lúc / nhiều máy chủ
 const JobRun = model(
@@ -37,7 +38,12 @@ export async function runDailyJobsIfDue(now = new Date()): Promise<boolean> {
     throw err;
   }
 
-  const jobs: [string, Promise<unknown>][] = [['Nhắc tái ký', scanLeaseReminders(now)], ['Dọn Thùng rác', TrashService.purgeExpired(now)], ['Kiểm tra hạn mức', checkQuotaAlerts()]]; // Story 16.7, 16.8b
+  const jobs: [string, Promise<unknown>][] = [
+    ['Nhắc tái ký', scanLeaseReminders(now)],
+    ['Dọn Thùng rác', TrashService.purgeExpired(now)], // Story 16.7
+    ['Kiểm tra hạn mức', checkQuotaAlerts()], // Story 16.8b
+    ['Nhắc căn thiếu thông tin', sendMissingInfoDigest()], // Story 21.6
+  ];
   if (process.env.CLOUDINARY_API_KEY) jobs.push(['Dọn ảnh tin CTV', cleanupSubmissionMedia(now)]);
   const results = await Promise.allSettled(jobs.map(([, job]) => job));
   results.forEach((result, index) => {

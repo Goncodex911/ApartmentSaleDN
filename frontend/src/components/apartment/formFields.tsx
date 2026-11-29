@@ -4,10 +4,19 @@ import { fieldClass } from '../ui/Input.js';
 // Chuẩn điện thoại (Story 8.1): chữ 16px, ô cao 44px — Story 12.1 gom về `fieldClass` của bộ thành phần dùng chung
 export const inputClass = fieldClass;
 
-/** Nhãn + ô nhập; `required` thêm dấu * cho nhãn. */
-export const Field: React.FC<{ label: string; required?: boolean; className?: string; children: React.ReactNode }> = ({
+/** Đánh dấu ô còn thiếu (Story 21.5): viền vàng + chữ "Cần bổ sung", giữ nguyên DOM bọc để không mất focus khi gõ. */
+export const MissingFieldWrap: React.FC<{ missing?: boolean; children: React.ReactNode }> = ({ missing, children }) => (
+  <div data-missing={missing ? 'true' : undefined}>
+    <div className={missing ? 'flex rounded-xl ring-2 ring-amber-400' : undefined}>{children}</div>
+    {missing && <p className="mt-1 text-xs font-medium text-amber-800">Cần bổ sung</p>}
+  </div>
+);
+
+/** Nhãn + ô nhập; `required` thêm dấu * cho nhãn; `missing` đánh dấu ô cần bổ sung. */
+export const Field: React.FC<{ label: string; required?: boolean; missing?: boolean; className?: string; children: React.ReactNode }> = ({
   label,
   required,
+  missing,
   className = '',
   children,
 }) => (
@@ -16,7 +25,7 @@ export const Field: React.FC<{ label: string; required?: boolean; className?: st
       {label}
       {required && <span className="text-rose-600"> *</span>}
     </span>
-    {children}
+    {missing !== undefined ? <MissingFieldWrap missing={missing}>{children}</MissingFieldWrap> : children}
   </label>
 );
 

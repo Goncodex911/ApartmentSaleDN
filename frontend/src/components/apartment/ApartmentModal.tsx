@@ -14,6 +14,7 @@ import { useApp } from '../layout/AppShell.js';
 import { DuplicateConfirmDialog } from './DuplicateConfirmDialog.js';
 import { DuplicateSoftWarning } from './DuplicateSoftWarning.js';
 import { ApartmentRoomFields, Furnishing } from './ApartmentRoomFields.js';
+import { MissingInfoNotice } from './MissingInfoNotice.js';
 
 interface ApartmentModalProps {
   initialData?: Apartment | null;
@@ -23,17 +24,18 @@ interface ApartmentModalProps {
   onSave?: (payload: ApartmentPayload) => Promise<unknown>;
   heading?: string;
   submitLabel?: string;
+  notice?: string; // Story 21.3: dòng nhắc đầu form (căn vừa nhập bằng AI)
 }
 
 const toText = (value?: number) => (value !== undefined && value !== null ? String(value) : '');
-const toNum = (value?: number | null): number | '' => (value !== undefined && value !== null ? value : '');
+const toNum = (value?: number | null): number | '' => value ?? '';
 
 /**
  * Form thêm/sửa căn (Story 8.1): toàn màn hình trên điện thoại, KHÔNG điền sẵn số liệu giả,
  * xóa trắng ô khi sửa → gửi null để backend xóa giá trị cũ.
  * Trang cha chỉ render modal khi đang mở → mỗi lần mở là một lần mount mới, form lấy lại initialData.
  */
-export const ApartmentModal: React.FC<ApartmentModalProps> = ({ initialData, onClose, onSuccess, onSave, heading, submitLabel }) => {
+export const ApartmentModal: React.FC<ApartmentModalProps> = ({ initialData, onClose, onSuccess, onSave, heading, submitLabel, notice }) => {
   const { user } = useApp();
   const isManager = user?.role === 'ADMIN' || user?.role === 'MANAGER';
   const isEdit = Boolean(initialData?._id);
@@ -65,6 +67,11 @@ export const ApartmentModal: React.FC<ApartmentModalProps> = ({ initialData, onC
   // Story 10.2: ảnh và video tách riêng (video cũ lỡ nằm trong images được chuyển sang videos)
   const [media, setMedia] = useState<MediaValue>(() => splitMedia(initialData || {}));
   const [market, setMarket] = useState(() => toMarketForm(initialData)); // Thông tin Đà Nẵng (Story 7.2)
+  // Story 21.5: cờ ô thiếu (viền vàng tự tắt ngay khi người dùng bổ sung)
+  const missingFields = initialData?.missingFields || [];
+  const addressMissing = missingFields.includes('ADDRESS') && !location.street.trim();
+  const typeMissing = missingFields.includes('TYPE') && propertyType === (attrs?.propertyType || '');
+  const priceMissing = missingFields.includes('PRICE') && !(Number(price) > 0);
 
   // Story 13.10 — AC1: CTV đang điền form -> kiểm tra trùng lặp ngầm và hiện cảnh báo mềm
   // CE-03.3: dữ liệu đổi → ẩn cảnh báo cũ ngay, hủy lần kiểm tra trước để kết quả cũ không ghi đè kết quả mới
@@ -198,11 +205,7 @@ export const ApartmentModal: React.FC<ApartmentModalProps> = ({ initialData, onC
 
   return (
     <div className="fixed inset-0 z-50 sm:flex sm:items-center sm:justify-center sm:p-4 bg-black/50">
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className="h-full sm:h-auto sm:max-h-[90vh] w-full sm:max-w-2xl flex flex-col bg-white sm:rounded-2xl overflow-hidden"
-      >
+      <form onSubmit={handleSubmit} noValidate className="h-full sm:h-auto sm:max-h-[90vh] w-full sm:max-w-2xl flex flex-col bg-white sm:rounded-2xl overflow-hidden">
         <div className="flex items-center gap-2 px-2 h-14 border-b border-slate-100 shrink-0">
           <button type="button" onClick={onClose} aria-label="Đóng" className="p-3 text-slate-500 hover:text-slate-800">
             <X className="w-5 h-5" />
@@ -212,7 +215,8 @@ export const ApartmentModal: React.FC<ApartmentModalProps> = ({ initialData, onC
 
         <div className="flex-1 min-h-0 min-w-0 overflow-y-auto p-4 space-y-6">
           {error && <p role="alert" className="p-3 text-sm bg-rose-50 text-rose-700 rounded-xl">{error}</p>}
-
+          {notice && <p role="status" className="p-3 text-sm font-medium bg-indigo-50 text-indigo-900 rounded-xl">{notice}</p>}
+          <MissingInfoNotice fields={missingFields} autoFocus={!notice} />
           <PhotoUploader value={media} onChange={setMedia} onError={setError} />
 
           <Field label="Tiêu đề" required>
@@ -224,24 +228,19 @@ export const ApartmentModal: React.FC<ApartmentModalProps> = ({ initialData, onC
             bedrooms={bedrooms} onBedroomsChange={setBedrooms}
             bathrooms={bathrooms} onBathroomsChange={setBathrooms}
             area={area} onAreaChange={setArea}
-            furnishing={furnishing} onFurnishingChange={setFurnishing}
+            furnishing={furnishing} onFurnishingChange={setFurnishing} typeMissing={typeMissing}
           />
-
-          <LocationSection value={location} onChange={setLocation} saved={initialData?.location} />
-
+          <LocationSection value={location} onChange={setLocation} saved={initialData?.location} missing={addressMissing} />
           <MarketField field="beach" value={market} onChange={setMarket} />
-
           <FormSection title="Giá thuê">
             <div className="grid grid-cols-2 gap-3 items-end">
-              <Field label="Giá thuê (đ/tháng)" required>
+              <Field label="Giá thuê (đ/tháng)" required missing={priceMissing}>
                 <input type="number" inputMode="numeric" min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="8000000" className={inputClass} />
               </Field>
               <MarketField field="usd" value={market} onChange={setMarket} />
             </div>
           </FormSection>
-
           <MarketField field="lease" value={market} onChange={setMarket} />
-
           <AmenitiesSection value={amenities} onChange={setAmenities} />
 
           <FormSection title="Phí hàng tháng">

@@ -3,12 +3,17 @@ import { normalizeText } from '../../utils/address-text.js';
 import { outcomeOf, record } from '../health/service-health.js';
 import { inDanang } from './landmarks.data.js';
 import { throttled } from './street-geocoder.js';
+import { deriveZone } from './district.js';
+import { OTHER_ZONE, Zone } from '../apartments/listing-taxonomy.js';
 
 export interface GeoPlace {
   label: string;
   detail?: string;
   coordinates: [number, number]; // [kinh độ, vĩ độ]
   source: 'OSM' | 'GOOGLE_LINK' | 'PLUS_CODE';
+  street?: string; // Story 21.1: điền sẵn ô form khi chọn gợi ý
+  ward?: string;
+  zone?: Zone;
 }
 
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
@@ -18,7 +23,7 @@ const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CACHE_MAX = 300;
 const BUSY = { status: 503, message: 'Dịch vụ bản đồ đang bận, thử lại sau vài giây' };
 
-// Cache trong bộ nhớ: nhiều người hay tìm cùng tên đường / tòa → không gọi lại Nominatim (chính sách bắt buộc cache)
+// Cache trong bộ nhớ: nhiều người hay tìm cùng tên đường / tòa → không gọi lại Nominatim / Photon (chính sách bắt buộc cache)
 const cache = new Map<string, { at: number; places: GeoPlace[] }>();
 
 async function askNominatim(query: string): Promise<GeoPlace[]> {
@@ -66,11 +71,63 @@ export async function searchPlaces(query: string): Promise<GeoPlace[]> {
     return coordinates && inDanang(coordinates) ? [{ label: `Plus Code ${text.split(/\s/)[0].toUpperCase()}`, coordinates, source: 'PLUS_CODE' }] : [];
   }
 
-  const key = normalizeText(text);
-  const cached = cache.get(key);
-  if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.places;
-  const places = await throttled(() => askNominatim(`${text}, Đà Nẵng`));
+  return cached(`search:${normalizeText(text)}`, () => throttled(() => askNominatim(`${text}, Đà Nẵng`)));
+}
+
+async function cached(key: string, load: () => Promise<GeoPlace[]>) {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.places;
+  const places = await load();
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!); // Bỏ mục cũ nhất
   cache.set(key, { at: Date.now(), places });
   return places;
+}
+
+// ---------- Story 21.1: gợi ý địa chỉ khi gõ (Photon — dữ liệu OSM, cho phép gợi ý theo từng phím; Nominatim thì cấm) ----------
+const PHOTON_URL = 'https://photon.komoot.io/api/';
+const PHOTON_BBOX = '107.90,15.80,108.40,16.25'; // minLon,minLat,maxLon,maxLat — Đà Nẵng gồm cả Hội An
+const SUGGEST_BUSY = { status: 503, message: 'Dịch vụ gợi ý địa chỉ đang bận, hãy nhập tay hoặc đặt ghim trên bản đồ' };
+
+export interface PhotonFeature {
+  geometry: { coordinates: [number, number] };
+  properties: { name?: string; street?: string; housenumber?: string; district?: string; locality?: string; city?: string; osm_key?: string };
+}
+
+/** 1 kết quả Photon → gợi ý. Đường: tên đường = name bỏ chữ "Đường"; Photon để TÊN PHƯỜNG ở `district`. Ngoài Đà Nẵng → null. */
+export function toGeoPlace({ geometry, properties: p }: PhotonFeature): GeoPlace | null {
+  const coordinates: [number, number] = [Number(geometry.coordinates[0].toFixed(6)), Number(geometry.coordinates[1].toFixed(6))];
+  if (!inDanang(coordinates)) return null;
+  const street = (p.osm_key === 'highway' ? p.name : p.street)?.replace(/^đường\s+/i, '');
+  const label = p.housenumber && p.street ? `${p.housenumber} ${p.street}` : p.name || street;
+  if (!label) return null;
+  const zone = deriveZone({ ward: p.district, address: p.locality, district: p.district });
+  return {
+    label,
+    detail: [p.district, p.city].filter(Boolean).join(' · ') || undefined,
+    coordinates,
+    source: 'OSM',
+    street,
+    ward: p.district,
+    zone: zone === OTHER_ZONE ? undefined : zone, // "Khác" bắt chọn quận → không tự điền
+  };
+}
+
+/** Đổi nguồn gợi ý (VD Google Places) chỉ cần sửa hàm này. Không gửi thông tin chủ nhà — chỉ chuỗi người dùng gõ. */
+export function suggestPlaces(query: string): Promise<GeoPlace[]> {
+  const text = query.trim();
+  return cached(`suggest:${normalizeText(text)}`, async () => {
+    const params = new URLSearchParams({ q: text, limit: '8', bbox: PHOTON_BBOX }); // Không gửi `lang`: Photon công cộng không nhận "vi"
+    const res = await fetch(`${PHOTON_URL}?${params}`, {
+      headers: { 'User-Agent': process.env.NOMINATIM_USER_AGENT || 'RoomMaster-Danang/1.0' },
+      signal: AbortSignal.timeout(3000),
+    }).catch(() => null);
+    if (!res?.ok) throw SUGGEST_BUSY;
+    const { features = [] } = (await res.json()) as { features?: PhotonFeature[] };
+    // Photon trả nhiều đoạn của cùng 1 con đường → gộp theo tên + phường, tối đa 6 gợi ý
+    const places: GeoPlace[] = [];
+    for (const place of features.map(toGeoPlace)) {
+      if (place && !places.some((p) => p.label === place.label && p.detail === place.detail)) places.push(place);
+    }
+    return places.slice(0, 6);
+  });
 }
