@@ -14,6 +14,7 @@ export interface GeoPlace {
   street?: string; // Story 21.1: điền sẵn ô form khi chọn gợi ý
   ward?: string;
   zone?: Zone;
+  extent?: [number, number, number, number]; // Story 23.2: khung bao đoạn đường [minLng, minLat, maxLng, maxLat] → canh bản đồ vừa con đường
 }
 
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
@@ -86,11 +87,12 @@ async function cached(key: string, load: () => Promise<GeoPlace[]>) {
 // ---------- Story 21.1: gợi ý địa chỉ khi gõ (Photon — dữ liệu OSM, cho phép gợi ý theo từng phím; Nominatim thì cấm) ----------
 const PHOTON_URL = 'https://photon.komoot.io/api/';
 const PHOTON_BBOX = '107.90,15.80,108.40,16.25'; // minLon,minLat,maxLon,maxLat — Đà Nẵng gồm cả Hội An
+const DANANG_CENTER = [108.222, 16.054]; // [lon, lat] — ưu tiên kết quả gần trung tâm
 const SUGGEST_BUSY = { status: 503, message: 'Dịch vụ gợi ý địa chỉ đang bận, hãy nhập tay hoặc đặt ghim trên bản đồ' };
 
 export interface PhotonFeature {
   geometry: { coordinates: [number, number] };
-  properties: { name?: string; street?: string; housenumber?: string; district?: string; locality?: string; city?: string; osm_key?: string };
+  properties: { name?: string; street?: string; housenumber?: string; district?: string; locality?: string; city?: string; osm_key?: string; extent?: number[] };
 }
 
 /** 1 kết quả Photon → gợi ý. Đường: tên đường = name bỏ chữ "Đường"; Photon để TÊN PHƯỜNG ở `district`. Ngoài Đà Nẵng → null. */
@@ -101,7 +103,10 @@ export function toGeoPlace({ geometry, properties: p }: PhotonFeature): GeoPlace
   const label = p.housenumber && p.street ? `${p.housenumber} ${p.street}` : p.name || street;
   if (!label) return null;
   const zone = deriveZone({ ward: p.district, address: p.locality, district: p.district });
+  // Photon trả extent dạng [minLon, maxLat, maxLon, minLat] → chuẩn hóa [minLng, minLat, maxLng, maxLat]
+  const [west, north, east, south] = p.extent?.length === 4 ? p.extent : [];
   return {
+    ...(p.extent?.length === 4 && { extent: [west, south, east, north] as [number, number, number, number] }),
     label,
     detail: [p.district, p.city].filter(Boolean).join(' · ') || undefined,
     coordinates,
@@ -112,11 +117,21 @@ export function toGeoPlace({ geometry, properties: p }: PhotonFeature): GeoPlace
   };
 }
 
-/** Đổi nguồn gợi ý (VD Google Places) chỉ cần sửa hàm này. Không gửi thông tin chủ nhà — chỉ chuỗi người dùng gõ. */
-export function suggestPlaces(query: string): Promise<GeoPlace[]> {
+/**
+ * Đổi nguồn gợi ý (VD Google Places) chỉ cần sửa hàm này. Không gửi thông tin chủ nhà — chỉ chuỗi người dùng gõ.
+ * Story 23.2 `kind = 'street'` (trang Bản đồ): chỉ đường / kiệt / số nhà (`layer`) + ưu tiên gần tâm Đà Nẵng → gợi ý đúng tên đường;
+ * ô tìm trong form thêm căn giữ mặc định (cả tòa nhà, địa điểm).
+ */
+export function suggestPlaces(query: string, kind?: 'street'): Promise<GeoPlace[]> {
   const text = query.trim();
-  return cached(`suggest:${normalizeText(text)}`, async () => {
+  return cached(`suggest:${kind ?? 'all'}:${normalizeText(text)}`, async () => {
     const params = new URLSearchParams({ q: text, limit: '8', bbox: PHOTON_BBOX }); // Không gửi `lang`: Photon công cộng không nhận "vi"
+    if (kind === 'street') {
+      params.append('layer', 'street');
+      params.append('layer', 'house');
+      params.set('lat', String(DANANG_CENTER[1]));
+      params.set('lon', String(DANANG_CENTER[0]));
+    }
     const res = await fetch(`${PHOTON_URL}?${params}`, {
       headers: { 'User-Agent': process.env.NOMINATIM_USER_AGENT || 'RoomMaster-Danang/1.0' },
       signal: AbortSignal.timeout(3000),

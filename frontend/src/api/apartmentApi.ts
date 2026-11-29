@@ -68,6 +68,7 @@ export interface GeoPlace {
   street?: string; // Story 21.1: gợi ý điền sẵn ô form
   ward?: string;
   zone?: string;
+  extent?: [number, number, number, number]; // Story 23.2: khung bao đoạn đường [minLng, minLat, maxLng, maxLat]
 }
 
 // Story 15.4: điểm mốc đang tìm (tâm + bán kính) & tiện ích Đà Nẵng trên bản đồ
@@ -220,8 +221,8 @@ export const apartmentApi = {
   // natural: hiểu câu tự nhiên như danh sách (Story 19.7) — route riêng có giới hạn tần suất vì gọi Gemini
   getMissingCount: async (): Promise<MissingCount> => (await apiClient.get('/apartments/search/missing-count')).data.data,
 
-  suggestGeo: async (q: string, signal: AbortSignal): Promise<GeoPlace[]> =>
-    (await apiClient.get('/apartments/search/geo/suggest', { params: { q }, signal })).data.data,
+  suggestGeo: async (q: string, signal: AbortSignal, kind?: 'street'): Promise<GeoPlace[]> =>
+    (await apiClient.get('/apartments/search/geo/suggest', { params: { q, kind }, signal })).data.data,
 
   searchGeo: async (q: string): Promise<GeoPlace[]> => (await apiClient.get('/apartments/search/geo', { params: { q } })).data.data,
 

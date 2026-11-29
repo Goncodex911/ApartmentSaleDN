@@ -56,15 +56,13 @@
       display: none;
     }
   }
-  /* Story 11.2: bản đồ vừa khít phần còn lại của màn hình — trừ đầu trang + ô tìm (~190px), menu đáy (56px), huy hiệu host,
-     hàng chip lọc nếu có (--map-extra) → dòng ghi nguồn OSM ở góc dưới luôn nhìn thấy */
-  .h-map {
-    height: calc(100dvh - 254px - var(--host-badge) - var(--map-extra, 0px) - env(safe-area-inset-bottom));
-    min-height: 320px;
+  /* Story 23.1: trang Bản đồ riêng — toàn bộ chiều cao trừ thanh trên (56px), menu đáy điện thoại (56px), huy hiệu host */
+  .h-map-page {
+    height: calc(100dvh - 112px - env(safe-area-inset-top) - var(--host-badge) - env(safe-area-inset-bottom));
   }
   @media (min-width: 768px) {
-    .h-map {
-      height: calc(100dvh - 206px - var(--host-badge) - var(--map-extra, 0px) - env(safe-area-inset-bottom));
+    .h-map-page {
+      height: calc(100dvh - 56px - env(safe-area-inset-top) - var(--host-badge) - env(safe-area-inset-bottom));
     }
   }
 }

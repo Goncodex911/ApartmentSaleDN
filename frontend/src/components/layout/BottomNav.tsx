@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { ClipboardCheck, ClipboardList, LayoutGrid, Plus, ShieldCheck, Sparkles, UserRound, Users, LucideIcon } from 'lucide-react';
 
 interface BottomNavProps {
@@ -12,12 +12,15 @@ interface BottomNavProps {
 
 const cell = 'relative flex-1 min-w-[64px] h-14 flex items-center justify-center';
 
-const Tab: React.FC<{ to: string; label: string; icon: LucideIcon; badge?: number }> = ({ to, label, icon: Icon, badge }) => (
-  <NavLink to={to} aria-label={label} title={label} className={({ isActive }) => `${cell} ${isActive ? 'text-indigo-600' : 'text-slate-500'}`}>
-    {({ isActive }) => (
+// `also`: đường dẫn khác cũng sáng mục này (Story 23.1: trang Bản đồ thuộc mục Bảng hàng)
+const Tab: React.FC<{ to: string; label: string; icon: LucideIcon; badge?: number; also?: string }> = ({ to, label, icon: Icon, badge, also }) => {
+  const onAlso = useLocation().pathname === also;
+  return (
+  <NavLink to={to} aria-label={label} title={label} className={({ isActive }) => `${cell} ${isActive || onAlso ? 'text-indigo-600' : 'text-slate-500'}`}>
+    {({ isActive: onTo }) => (
       <>
-        {isActive && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-indigo-600" aria-hidden />}
-        <Icon className="w-6 h-6" strokeWidth={isActive ? 2.4 : 2} aria-hidden />
+        {(onTo || onAlso) && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-indigo-600" aria-hidden />}
+        <Icon className="w-6 h-6" strokeWidth={onTo || onAlso ? 2.4 : 2} aria-hidden />
         {!!badge && (
           <span className="absolute top-2 left-1/2 ml-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
             {badge > 99 ? '99+' : badge}
@@ -26,7 +29,8 @@ const Tab: React.FC<{ to: string; label: string; icon: LucideIcon; badge?: numbe
       </>
     )}
   </NavLink>
-);
+  );
+};
 
 /**
  * Menu đáy cho thao tác 1 tay (Story 9.3) — chỉ trên điện thoại (< 768px), chỉ hiện icon (tên đọc qua aria-label / title).
@@ -39,7 +43,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ isManager, isAdmin, pendin
   return (
     <nav aria-label="Menu chính" className="md:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 pb-bottom-nav">
       <div className="flex items-center justify-around max-w-md mx-auto">
-        <Tab to="/apartments" label="Bảng hàng" icon={LayoutGrid} />
+        <Tab to="/apartments" label="Bảng hàng" icon={LayoutGrid} also="/map" />
         <Tab to="/leads" label="Khách hàng" icon={Users} />
         <div className={cell}>
           <button

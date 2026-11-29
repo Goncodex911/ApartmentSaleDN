@@ -4,9 +4,23 @@ import { apartmentApi, GeoPlace } from '../../api/apartmentApi.js';
 
 const MiniMapPreview = lazy(() => import('./MiniMapPreview.js').then((m) => ({ default: m.MiniMapPreview })));
 
-const MIN_CHARS = 3;
 const DEBOUNCE_MS = 350;
 // Link Google Maps / Plus Code → giải mã 1 lần (Story 20.4), không gợi ý theo từng phím
+// Story 23.2: so không dấu ("my an 2" khớp "Mỹ An 2") — mỗi ký tự gập thành đúng 1 ký tự → vị trí khớp giữ nguyên
+const fold = (char: string) => char.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
+const Highlight: React.FC<{ text: string; query: string }> = ({ text, query }) => {
+  const folded = [...text].map(fold).join('');
+  const needle = [...query.trim()].map(fold).join('');
+  const at = needle ? folded.indexOf(needle) : -1;
+  if (at < 0 || folded.length !== text.length) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <strong className="font-bold text-slate-950">{text.slice(at, at + needle.length)}</strong>
+      {text.slice(at + needle.length)}
+    </>
+  );
+};
 const isLinkOrPlusCode = (text: string) => /^https?:\/\//i.test(text) || /^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}/i.test(text);
 
 interface AddressSearchFieldProps {
@@ -15,13 +29,15 @@ interface AddressSearchFieldProps {
   onConfirm?: (coordinates: [number, number]) => void; // "Đúng vị trí" → vị trí chính xác
   onAdjust?: (coordinates: [number, number]) => void; // Mở bản đồ lớn để chỉnh
   placeholder?: string;
+  kind?: 'street'; // Story 23.2: trang Bản đồ — chỉ gợi ý đường / kiệt / số nhà
+  minChars?: number;
 }
 
 /**
  * Story 21.1: tìm địa chỉ ngay trong form — gợi ý khi ngừng gõ 350ms (Photon), chọn → điền ô + bản đồ thu nhỏ để xác nhận.
  * Combobox chuẩn ARIA (↑ ↓ Enter, Esc). Enter luôn bị chặn vì ô nằm trong form Thêm căn.
  */
-export const AddressSearchField: React.FC<AddressSearchFieldProps> = ({ onPick, onConfirm, onAdjust, placeholder = 'Tìm địa chỉ: tên đường, tòa nhà hoặc dán link Google Maps' }) => {
+export const AddressSearchField: React.FC<AddressSearchFieldProps> = ({ onPick, onConfirm, onAdjust, placeholder = 'Tìm địa chỉ: tên đường, tòa nhà hoặc dán link Google Maps', kind, minChars = 3 }) => {
   const listId = useId();
   const [query, setQuery] = useState('');
   const [places, setPlaces] = useState<GeoPlace[]>([]);
@@ -34,7 +50,7 @@ export const AddressSearchField: React.FC<AddressSearchFieldProps> = ({ onPick, 
 
   useEffect(() => {
     const text = query.trim();
-    if (skipNext.current || text.length < MIN_CHARS || isLinkOrPlusCode(text)) {
+    if (skipNext.current || text.length < minChars || isLinkOrPlusCode(text)) {
       skipNext.current = false;
       setOpen(false);
       setLoading(false); // Request cũ có thể vừa bị hủy giữa chừng
@@ -44,7 +60,7 @@ export const AddressSearchField: React.FC<AddressSearchFieldProps> = ({ onPick, 
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const found = await apartmentApi.suggestGeo(text, controller.signal);
+        const found = await apartmentApi.suggestGeo(text, controller.signal, kind);
         setPlaces(found);
         setActive(-1);
         setMessage(found.length ? '' : 'Không thấy — thử tên đường khác, hoặc đặt ghim trên bản đồ');
@@ -61,7 +77,7 @@ export const AddressSearchField: React.FC<AddressSearchFieldProps> = ({ onPick, 
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, kind, minChars]);
 
   const pick = (place: GeoPlace) => {
     skipNext.current = true;
@@ -151,7 +167,9 @@ export const AddressSearchField: React.FC<AddressSearchFieldProps> = ({ onPick, 
               >
                 <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-slate-500" aria-hidden />
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-slate-900 truncate">{place.label}</span>
+                  <span className="block text-sm font-medium text-slate-800 truncate">
+                    <Highlight text={place.label.replace(/^Đường\s+/i, '')} query={query} />
+                  </span>
                   {place.detail && <span className="block text-xs text-slate-600 truncate">{place.detail}</span>}
                 </span>
               </li>

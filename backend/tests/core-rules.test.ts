@@ -170,6 +170,11 @@ describe('toGeoPlace — gợi ý Photon (Story 21.1)', () => {
     const place = toGeoPlace({ geometry: at(108.2429089, 16.0756455), properties: { name: 'Đường Hồ Nghinh', district: 'An Hải', city: 'Đà Nẵng', osm_key: 'highway' } });
     expect(place).toMatchObject({ label: 'Đường Hồ Nghinh', street: 'Hồ Nghinh', ward: 'An Hải', zone: 'An Hải', detail: 'An Hải · Đà Nẵng', coordinates: [108.242909, 16.075646] });
   });
+  it('Story 23.2: extent Photon [minLon, maxLat, maxLon, minLat] → [minLng, minLat, maxLng, maxLat]', () => {
+    const place = toGeoPlace({ geometry: at(108.24, 16.055), properties: { name: 'Đường Mỹ An 2', osm_key: 'highway', extent: [108.2378, 16.0553, 108.2429, 16.0538] } });
+    expect(place?.extent).toEqual([108.2378, 16.0538, 108.2429, 16.0553]);
+    expect(toGeoPlace({ geometry: at(108.24, 16.055), properties: { name: 'K195 Nguyễn Văn Thoại', osm_key: 'highway' } })?.extent).toBeUndefined();
+  });
   it('số nhà + đường', () => {
     const place = toGeoPlace({ geometry: at(108.24, 16.05), properties: { housenumber: '12', street: 'Hồ Nghinh', district: 'An Hải', osm_key: 'place' } });
     expect(place).toMatchObject({ label: '12 Hồ Nghinh', street: 'Hồ Nghinh' });
