@@ -20,6 +20,8 @@ export function useMapPins(filters: ApartmentFilterValues, query: string, bbox?:
     const { page: _page, limit: _limit, ...params } = toParams(filters, 1);
     if (bbox) {
       delete params.landmark;
+      delete params.lat; // Story 22.6
+      delete params.lng;
       delete params.radiusKm;
     }
     setStatus('loading');

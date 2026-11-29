@@ -38,6 +38,7 @@ export type ApartmentFilterValues = {
   status: string;
   landmark: string;
   landmarkName: string; // Chỉ để hiển thị chip, không gửi lên API
+  place: { name: string; lat: number; lng: number } | null; // Story 22.6: địa điểm tìm trên bản đồ → lọc theo bán kính radiusKm
   radiusKm: string;
   zones: string[]; // Story 8.4: chọn nhiều
   propertyTypes: string[];
@@ -52,6 +53,7 @@ export const EMPTY_FILTERS: ApartmentFilterValues = {
   status: '',
   landmark: '',
   landmarkName: '',
+  place: null,
   radiusKm: '2',
   zones: [],
   propertyTypes: [],
@@ -70,7 +72,7 @@ export const EMPTY_FILTERS: ApartmentFilterValues = {
 };
 
 export const countActiveFilters = (f: ApartmentFilterValues) =>
-  [f.priceRange, f.areaRange, f.roomType, f.status, f.landmark, f.needsLocation, f.missingInfo].filter(Boolean).length + f.zones.length + f.propertyTypes.length + AMENITY_KEYS.filter((key) => f[key]).length;
+  [f.priceRange, f.areaRange, f.roomType, f.status, f.landmark || f.place, f.needsLocation, f.missingInfo].filter(Boolean).length + f.zones.length + f.propertyTypes.length + AMENITY_KEYS.filter((key) => f[key]).length;
 
 const PAGE_SIZE = 12;
 const EMPTY_PAGINATION: Pagination = { total: 0, page: 1, limit: PAGE_SIZE, totalPages: 1 };
@@ -87,7 +89,9 @@ export function toParams(f: ApartmentFilterValues, page: number) {
   if (f.propertyTypes.length) params.propertyTypes = f.propertyTypes.join(',');
   if (f.needsLocation) params.needsLocation = true;
   if (f.missingInfo) params.missingInfo = true;
-  if (f.landmark) Object.assign(params, { landmark: f.landmark, radiusKm: Number(f.radiusKm) || 2 });
+  // Story 22.6: địa điểm tìm trên bản đồ thay cho điểm mốc định sẵn (backend lọc $centerSphere quanh lat/lng)
+  if (f.place) Object.assign(params, { lat: f.place.lat, lng: f.place.lng, radiusKm: Number(f.radiusKm) || 2 });
+  else if (f.landmark) Object.assign(params, { landmark: f.landmark, radiusKm: Number(f.radiusKm) || 2 });
   AMENITY_KEYS.forEach((key) => f[key] && (params[key] = true));
   return params;
 }

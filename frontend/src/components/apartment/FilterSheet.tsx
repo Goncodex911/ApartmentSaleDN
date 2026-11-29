@@ -77,7 +77,7 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({ initial, isManager, on
     setDraft((d) => ({ ...d, [field]: d[field].includes(value) ? d[field].filter((v) => v !== value) : [...d[field], value] }));
 
   const selectLandmark = (id: string) =>
-    setDraft((d) => ({ ...d, landmark: id, landmarkName: landmarks.find((l) => l.id === id)?.name || '' }));
+    setDraft((d) => ({ ...d, landmark: id, landmarkName: landmarks.find((l) => l.id === id)?.name || '', place: id ? null : d.place })); // Story 22.6: 1 lọc vị trí
 
   return (
     // Story 12.3: bảng trượt dùng chung — mở ở 90%, nút Xem kết quả ghim đáy

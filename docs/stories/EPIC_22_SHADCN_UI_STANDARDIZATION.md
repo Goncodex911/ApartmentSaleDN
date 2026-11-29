@@ -40,6 +40,7 @@ Project Owner đã cài shadcn/ui (commit `9e559c9`: style new-york, 16 componen
 | **22.3** | Công tắc & tab: `Switch`, `Tabs` | P1 | Dễ | Antigravity | 0,5 ngày |
 | **22.4** | Menu chia sẻ & gợi ý: `Popover` / `DropdownMenu` / `Tooltip` | P1 | Trung bình | Claude | 1 ngày |
 | **22.5** | Bảng & thu gọn: `Table`, `Collapsible` | P2 | Dễ | Antigravity | 0,5 ngày |
+| **22.6** | Tìm địa điểm ngay trên bản đồ Bảng hàng & lọc căn theo bán kính (bổ sung 30/11/2026) | P1 | Trung bình | Claude | 1 ngày |
 
 **Tổng ước lượng:** ~4 ngày. **Thứ tự:** 22.1 → 22.2 → 22.3 → 22.4 → 22.5.
 **Quy tắc chung cho mọi story:** import từ `@/components/shadcn/*`, gộp class bằng `cn()` (`@/lib/utils`); giữ màu `brand-*` hiện có; mọi nút ≥ 44px trên điện thoại; không cài thêm package (đã đủ Radix + sonner).

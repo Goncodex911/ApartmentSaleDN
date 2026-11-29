@@ -11,15 +11,17 @@ const isLinkOrPlusCode = (text: string) => /^https?:\/\//i.test(text) || /^[2345
 
 interface AddressSearchFieldProps {
   onPick: (place: GeoPlace, query: string) => void; // Điền sẵn ô trống (đường / phường / khu vực / link)
-  onConfirm: (coordinates: [number, number]) => void; // "Đúng vị trí" → vị trí chính xác
-  onAdjust: (coordinates: [number, number]) => void; // Mở bản đồ lớn để chỉnh
+  // Không truyền 2 hàm dưới → không hiện bản đồ thu nhỏ xác nhận (VD ô tìm trên bản đồ Bảng hàng — Story 22.6)
+  onConfirm?: (coordinates: [number, number]) => void; // "Đúng vị trí" → vị trí chính xác
+  onAdjust?: (coordinates: [number, number]) => void; // Mở bản đồ lớn để chỉnh
+  placeholder?: string;
 }
 
 /**
  * Story 21.1: tìm địa chỉ ngay trong form — gợi ý khi ngừng gõ 350ms (Photon), chọn → điền ô + bản đồ thu nhỏ để xác nhận.
  * Combobox chuẩn ARIA (↑ ↓ Enter, Esc). Enter luôn bị chặn vì ô nằm trong form Thêm căn.
  */
-export const AddressSearchField: React.FC<AddressSearchFieldProps> = ({ onPick, onConfirm, onAdjust }) => {
+export const AddressSearchField: React.FC<AddressSearchFieldProps> = ({ onPick, onConfirm, onAdjust, placeholder = 'Tìm địa chỉ: tên đường, tòa nhà hoặc dán link Google Maps' }) => {
   const listId = useId();
   const [query, setQuery] = useState('');
   const [places, setPlaces] = useState<GeoPlace[]>([]);
@@ -65,7 +67,7 @@ export const AddressSearchField: React.FC<AddressSearchFieldProps> = ({ onPick, 
     skipNext.current = true;
     setQuery(place.label);
     setOpen(false);
-    setPicked(place);
+    if (onConfirm) setPicked(place);
     onPick(place, query.trim());
   };
 
@@ -87,8 +89,8 @@ export const AddressSearchField: React.FC<AddressSearchFieldProps> = ({ onPick, 
   };
 
   // Bấm 1 trong 2 nút dưới bản đồ thu nhỏ → báo form rồi ẩn bản đồ thu nhỏ
-  const finish = (action: (coordinates: [number, number]) => void) => {
-    if (!picked) return;
+  const finish = (action?: (coordinates: [number, number]) => void) => {
+    if (!picked || !action) return;
     action(picked.coordinates);
     setPicked(null);
   };
@@ -130,7 +132,7 @@ export const AddressSearchField: React.FC<AddressSearchFieldProps> = ({ onPick, 
           }}
           onKeyDown={onKeyDown}
           onBlur={() => setTimeout(() => setOpen(false), 150)} // Chờ chạm vào gợi ý kịp xử lý
-          placeholder="Tìm địa chỉ: tên đường, tòa nhà hoặc dán link Google Maps"
+          placeholder={placeholder}
           className="w-full h-11 pl-9 pr-10 text-base text-slate-900 placeholder:text-slate-500 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
         {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 animate-spin motion-reduce:animate-none" aria-label="Đang tìm" />}
