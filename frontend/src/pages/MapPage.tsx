@@ -12,6 +12,8 @@ import { FilterSheet } from '../components/apartment/FilterSheet.js';
 import { TourControls } from '../components/tour/TourControls.js';
 import { tapFeedback } from '../utils/haptics.js';
 import { formatVnd } from '../utils/format.js';
+import { CountUp } from '../components/ui/CountUp.js';
+import { setNavDirection } from '../utils/viewTransition.js';
 
 const MapPanel = lazy(() => import('../components/map/MapPanel.js')); // Leaflet tải khi mở trang
 const ApartmentModal = lazy(() => import('../components/apartment/ApartmentModal.js').then((m) => ({ default: m.ApartmentModal })));
@@ -57,7 +59,10 @@ export const MapPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => navigate(`/apartments${searchString}`)}
+              onClick={() => {
+                setNavDirection('back'); // Story 24.3: quay lại → trượt ra về phải
+                navigate(`/apartments${searchString}`, { viewTransition: true });
+              }}
               aria-label="Về Bảng hàng (giữ bộ lọc)"
               className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 active:bg-slate-100 transition-colors duration-100"
             >
@@ -65,7 +70,7 @@ export const MapPage: React.FC = () => {
             </button>
             <div className="min-w-0 flex-1">
               <h1 className="text-lg font-bold leading-tight text-slate-900">Bản đồ</h1>
-              <p className="text-sm text-slate-600">{total} căn hộ</p>
+              <p className="text-sm text-slate-600"><CountUp value={total} /> căn hộ</p>
             </div>
             <button
               type="button"

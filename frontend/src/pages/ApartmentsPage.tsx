@@ -11,7 +11,7 @@ import { ActiveFilterChips } from '../components/apartment/ActiveFilterChips.js'
 import { ApartmentCard } from '../components/apartment/ApartmentCard.js';
 import { ApartmentDetailModal } from '../components/apartment/ApartmentDetailModal.js';
 import { FilterSheet } from '../components/apartment/FilterSheet.js';
-import { Search, SlidersHorizontal, X, Plus, RotateCcw, WifiOff } from 'lucide-react';
+import { Search, SlidersHorizontal, X, Plus, RotateCcw } from 'lucide-react';
 import { ListingsHeader, ListingView, readListingView, saveListingView } from '../components/apartment/ListingsHeader.js';
 import { ApartmentCardSkeleton } from '../components/ui/Skeleton.js';
 import { EmptyState } from '../components/ui/EmptyState.js';
@@ -23,6 +23,7 @@ import { AnnouncementBanner } from '../components/layout/AnnouncementBanner.js';
 import { MissingInfoBanner } from '../components/apartment/MissingInfoBanner.js';
 import { useConfirm } from '../components/layout/ConfirmProvider.js';
 import { toast } from 'sonner';
+import { setNavDirection, withViewTransition } from '../utils/viewTransition.js';
 
 // Story 19.11: form thêm / sửa căn tải khi mở
 const ApartmentModal = lazy(() => import('../components/apartment/ApartmentModal.js').then((m) => ({ default: m.ApartmentModal })));
@@ -48,7 +49,10 @@ export const ApartmentsPage: React.FC = () => {
   };
   const changeView = (next: ListingView) => {
     tapFeedback();
-    if (next === 'map') return navigate(`/map${searchString}`); // Story 23.1: trang bản đồ riêng, mang theo bộ lọc
+    if (next === 'map') {
+      setNavDirection('forward'); // Story 24.3: đi sâu → trượt vào từ phải
+      return navigate(`/map${searchString}`, { viewTransition: true }); // Story 23.1: trang bản đồ riêng, mang theo bộ lọc
+    }
     setView(next);
     saveListingView(next);
   };
@@ -71,8 +75,15 @@ export const ApartmentsPage: React.FC = () => {
       .then((res) => setSelectedApartment(res.data))
       .catch(() => toast.error('Không mở được căn hộ, vui lòng thử lại'));
   // Story 13.3: Quản lý mở thẻ → hiện ngay dữ liệu đang có, tải nền bản chi tiết (máy chủ ghi nhật ký xem SĐT chủ nhà)
+  // Story 24.3: ảnh thẻ được chạm "phóng" thành ảnh chi tiết — chỉ 1 phần tử mang tên chuyển cảnh tại 1 thời điểm
+  const cardPhoto = (id: string) => document.querySelector<HTMLElement>(`[data-photo-id="${CSS.escape(id)}"]`);
   const openApartment = (apartment: Apartment) => {
-    setSelectedApartment(apartment);
+    const photo = cardPhoto(apartment._id);
+    if (photo) photo.style.viewTransitionName = 'apartment-photo';
+    withViewTransition(() => {
+      if (photo) photo.style.viewTransitionName = '';
+      setSelectedApartment(apartment);
+    });
     if (!isManager) return;
     apartmentApi
       .getApartmentById(apartment._id)
@@ -94,6 +105,17 @@ export const ApartmentsPage: React.FC = () => {
     if (!fromDigest) return;
     applyFilters({ ...filters, missingInfo: true });
   }, [fromDigest]);
+
+  // Đóng chi tiết: ảnh thu về đúng thẻ (nếu thẻ còn trên màn hình), xong thì gỡ tên chuyển cảnh khỏi thẻ
+  const closeDetail = () => {
+    const id = selectedApartment?._id;
+    let photo: HTMLElement | null = null;
+    withViewTransition(() => {
+      setSelectedApartment(null);
+      photo = id ? cardPhoto(id) : null;
+      if (photo) photo.style.viewTransitionName = 'apartment-photo';
+    }).then(() => photo && (photo.style.viewTransitionName = ''));
+  };
 
   const isManager = currentUser?.role === 'MANAGER' || currentUser?.role === 'ADMIN';
   const gridClass = view === 'cards' ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3' : 'grid grid-cols-1 gap-2 lg:grid-cols-2';
@@ -172,10 +194,11 @@ export const ApartmentsPage: React.FC = () => {
             {[0, 1, 2, 3].map((i) => <ApartmentCardSkeleton key={i} layout={view === 'cards' ? 'card' : 'list'} />)}
           </div>
         ) : status === 'error' ? (
-          <EmptyState icon={WifiOff} title="Không tải được bảng hàng" description="Vui lòng kiểm tra mạng rồi thử lại." action={<Button onClick={reload}>Thử lại</Button>} />
+          <EmptyState art="offline" title="Không tải được bảng hàng" description="Vui lòng kiểm tra mạng rồi thử lại." action={<Button onClick={reload}>Thử lại</Button>} />
         ) : apartments.length === 0 ? (
           query || filterCount > 0 ? (
             <EmptyState
+              art="empty"
               title="Không tìm thấy căn hộ phù hợp với bộ lọc hiện tại"
               description="Hãy thử giảm bớt tiện ích hoặc mở rộng tầm giá / bán kính tìm kiếm."
               action={<Button icon={RotateCcw} onClick={() => { clearSearch(); applyFilters(EMPTY_FILTERS); }}>Xóa tất cả bộ lọc</Button>}
@@ -189,9 +212,10 @@ export const ApartmentsPage: React.FC = () => {
           )
         ) : (
           <div className={gridClass}>
-            {apartments.map((apt) => (
+            {apartments.map((apt, index) => (
               <ApartmentCard
                 key={apt._id}
+                enterIndex={index}
                 apartment={apt}
                 currentUser={currentUser}
                 onOpen={openApartment}
@@ -232,7 +256,7 @@ export const ApartmentsPage: React.FC = () => {
         apartment={selectedApartment && (apartments.find((item) => item._id === selectedApartment._id) || selectedApartment)}
         currentUser={currentUser}
         canManage={isManager}
-        onClose={() => setSelectedApartment(null)}
+        onClose={closeDetail}
         onStatusUpdated={reload}
         onEdit={(apt) => { setSelectedApartment(null); setEditingApartment(apt); }}
         onDelete={handleDelete}

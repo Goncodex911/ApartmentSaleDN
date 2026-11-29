@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { clearOfflineData } from '../utils/offlineCache.js';
+import { progress } from '../utils/progress.js';
 
 /**
  * Địa chỉ API. Mặc định '/api/v1' = cùng tên miền, đi qua proxy (Netlify _redirects, Vite dev server).
@@ -23,6 +24,33 @@ export const apiClient = axios.create({
   },
   withCredentials: true,
 });
+
+// Story 24.2: thanh chờ — bỏ qua request chạy nền không chặn thao tác (chuông, đếm, gợi ý khi gõ đã có vòng quay riêng)
+const SILENT_URLS = ['/notifications', '/submissions/pending-count', '/apartments/search/missing-count', '/apartments/search/geo/suggest'];
+type TrackedConfig = { url?: string; _progress?: boolean };
+const finishProgress = (config?: TrackedConfig) => {
+  if (!config?._progress) return;
+  config._progress = false; // Gửi lại sau khi gia hạn token → đếm lại từ đầu, không trừ 2 lần
+  progress.done();
+};
+// Đăng ký TRƯỚC interceptor gia hạn token: lỗi 401 được trừ đếm trước khi gửi lại → thanh không kẹt
+apiClient.interceptors.request.use((config) => {
+  if (!SILENT_URLS.some((url) => config.url?.startsWith(url))) {
+    (config as TrackedConfig)._progress = true;
+    progress.start();
+  }
+  return config;
+});
+apiClient.interceptors.response.use(
+  (response) => {
+    finishProgress(response.config as TrackedConfig);
+    return response;
+  },
+  (error) => {
+    finishProgress(error.config); // Lỗi / hủy (AbortController) cũng phải trừ đếm
+    return Promise.reject(error);
+  }
+);
 
 // Interceptor tự động gắn Bearer Token vào header nếu có trong localStorage
 apiClient.interceptors.request.use(

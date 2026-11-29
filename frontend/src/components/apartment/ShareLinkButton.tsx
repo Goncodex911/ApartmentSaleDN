@@ -45,7 +45,9 @@ export const ShareLinkButton: React.FC<ShareLinkButtonProps> = ({ apartmentId, d
   // Copy ở lần chạm riêng vì iOS không cho ghi Clipboard sau khi chờ API
   const handleCopy = async () => {
     if (!link) return;
-    setCopyState((await copyText(url)) ? 'copied' : 'failed');
+    const ok = await copyText(url);
+    if (ok) tapFeedback(); // Story 24.5: rung nhẹ khi copy thành công
+    setCopyState(ok ? 'copied' : 'failed');
     setTimeout(() => setCopyState('idle'), 2000);
   };
 
@@ -61,8 +63,9 @@ export const ShareLinkButton: React.FC<ShareLinkButtonProps> = ({ apartmentId, d
             {link.views > 0 ? `${link.views} lượt xem${link.lastViewedAt ? ` · lần cuối ${formatViewedAt(link.lastViewedAt)}` : ''}` : 'Khách chưa mở link'}
           </p>
           <div className="flex gap-2">
-            <button type="button" onClick={handleCopy} className="flex-1 h-11 flex items-center justify-center gap-1.5 px-3 rounded-xl bg-sky-700 text-white font-semibold">
-              {copyState === 'copied' ? <Check className="w-4 h-4" aria-hidden /> : <Copy className="w-4 h-4" aria-hidden />}
+            <button type="button" onClick={handleCopy} className="flex-1 h-11 flex items-center justify-center gap-1.5 px-3 rounded-xl bg-sky-700 text-white font-semibold transition-colors duration-base">
+              {/* Story 24.5: key riêng để icon ✓ nảy 1 lần */}
+              {copyState === 'copied' ? <Check key="check" className="w-4 h-4 animate-pop motion-reduce:animate-none" aria-hidden /> : <Copy key="copy" className="w-4 h-4" aria-hidden />}
               {copyState === 'copied' ? 'Đã copy' : copyState === 'failed' ? 'Nhấn giữ link để copy' : 'Copy link'}
             </button>
             <a href={url} target="_blank" rel="noopener noreferrer" className="h-11 flex items-center gap-1.5 px-3 rounded-xl border border-sky-200 text-sky-800 font-semibold">

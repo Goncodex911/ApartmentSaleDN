@@ -1,5 +1,6 @@
 import React from 'react';
 import { House, Search } from 'lucide-react';
+import { EmptyArt, EmptyArtKind } from './emptyArt.js';
 
 interface EmptyStateProps {
   title: string;
@@ -7,14 +8,17 @@ interface EmptyStateProps {
   action?: React.ReactNode; // Nút hành động chính (VD Xóa tất cả bộ lọc)
   icon?: React.ElementType; // Mặc định: ngôi nhà + kính lúp
   compact?: boolean; // Dùng trong khung nhỏ (VD mục Căn phù hợp)
+  art?: EmptyArtKind; // Story 24.8: minh họa động 1 lần thay icon tĩnh
 }
 
 /** Màn hình trống chuẩn (Story 12.5): icon minh hoạ, tiêu đề, gợi ý làm gì tiếp, 1 nút hành động. */
-export const EmptyState: React.FC<EmptyStateProps> = ({ title, description, action, icon: Icon, compact }) => (
+export const EmptyState: React.FC<EmptyStateProps> = ({ title, description, action, icon: Icon, compact, art }) => (
   <div className={`flex flex-col items-center text-center ${compact ? 'py-4 gap-1.5' : 'py-12 px-6 gap-2'}`} role="status">
     {!compact && (
       <div className="relative mb-2 w-16 h-16 flex items-center justify-center rounded-2xl bg-indigo-50 text-brand-accent" aria-hidden>
-        {Icon ? (
+        {art ? (
+          <EmptyArt kind={art} />
+        ) : Icon ? (
           <Icon className="w-8 h-8" />
         ) : (
           <>

@@ -86,10 +86,11 @@ export const LoginPage: React.FC = () => {
           {/* Story 22.3: dùng Tabs shadcn, giữ thanh trượt nền trắng di chuyển theo lựa chọn */}
           <Tabs value={isLoginTab ? 'login' : 'register'} onValueChange={(v) => switchTab(v === 'login')} className="mb-5">
             <TabsList className="relative grid w-full h-auto grid-cols-2 p-1 bg-slate-100 rounded-xl">
+              {/* Story 24.1: thanh trượt dùng token duration-base ease-spring */}
               <span
                 aria-hidden
                 className={cn(
-                  'absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none',
+                  'absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-sm transition-transform duration-base ease-spring motion-reduce:transition-none',
                   !isLoginTab && 'translate-x-full'
                 )}
               />

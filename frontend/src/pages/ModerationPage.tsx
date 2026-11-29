@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { ShieldCheck, WifiOff } from 'lucide-react';
 import { useApp } from '../components/layout/AppShell.js';
 import { ModerationItem, ResolveAction, reportApi } from '../api/reportApi.js';
 import { ModerationCard } from '../components/admin/ModerationCard.js';
@@ -45,7 +44,7 @@ export const ModerationPage: React.FC = () => {
   };
 
   const renderList = () => {
-    if (error) return <EmptyState icon={WifiOff} title="Không tải được hàng đợi" description="Vui lòng kiểm tra mạng rồi thử lại." action={<Button onClick={load}>Thử lại</Button>} />;
+    if (error) return <EmptyState art="offline" title="Không tải được hàng đợi" description="Vui lòng kiểm tra mạng rồi thử lại." action={<Button onClick={load}>Thử lại</Button>} />;
     if (!items) {
       return (
         <div className="space-y-2" aria-busy="true" aria-label="Đang tải báo lỗi">
@@ -53,7 +52,7 @@ export const ModerationPage: React.FC = () => {
         </div>
       );
     }
-    if (!items.length) return <EmptyState icon={ShieldCheck} title="Không có báo lỗi nào" description="Bảng hàng đang sạch. Báo lỗi mới của CTV sẽ hiện ở đây." />;
+    if (!items.length) return <EmptyState art="success" title="Không có báo lỗi nào" description="Bảng hàng đang sạch. Báo lỗi mới của CTV sẽ hiện ở đây." />;
     return (
       <ul className="grid gap-2 lg:grid-cols-2">
         {items.map((item) => <ModerationCard key={item._id} item={item} onResolve={(action) => resolve(item, action)} />)}

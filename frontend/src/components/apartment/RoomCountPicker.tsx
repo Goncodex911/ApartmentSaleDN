@@ -46,7 +46,8 @@ export const RoomCountPicker: React.FC<RoomCountPickerProps> = ({ label, value, 
             tabIndex={index === active ? 0 : -1}
             onClick={() => select(index)}
             onKeyDown={(e) => onKeyDown(e, index)}
-            className={`min-h-[44px] min-w-[44px] px-3 rounded-xl border text-sm font-medium transition-colors duration-100 ${
+            // Story 24.1: dùng token duration-fast cho phản hồi chạm
+            className={`min-h-[44px] min-w-[44px] px-3 rounded-xl border text-sm font-medium transition-colors duration-fast ${
               isChecked(option) ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-300 text-slate-800 active:bg-slate-100'
             }`}
           >

@@ -1,3 +1,4 @@
+@import './styles/motion.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -68,6 +69,10 @@
 }
 
 @layer base {
+  /* Story 24.7: tiêu đề trang chặt chữ hơn chữ thân */
+  h1 {
+    @apply tracking-tight leading-tight;
+  }
   :root {
     --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
@@ -95,6 +100,13 @@
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
+    /* Story 24.1: token chuyển động — --ease-spring = lò xo không nảy (damping 1.0, response 0.35s) dùng mặc định; --ease-spring-bouncy = nảy nhẹ (damping 0.8, vượt 1.5%) chỉ cho thao tác có đà / xác nhận thành công */
+    --dur-fast: 120ms;   /* phản hồi khi nhấn */
+    --dur-base: 220ms;   /* đổi trạng thái */
+    --dur-slow: 360ms;   /* chuyển trang / mở hộp */
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: linear(0, 0.114, 0.321, 0.516, 0.671, 0.783, 0.86, 0.911, 0.944, 0.966, 0.979, 0.987, 0.992, 0.995, 0.997, 0.998, 1);
+    --ease-spring-bouncy: linear(0, 0.074, 0.233, 0.415, 0.583, 0.723, 0.829, 0.906, 0.956, 0.987, 1.005, 1.013, 1.015, 1.014, 1.012, 1.009, 1.007, 1.004, 1.003, 1.002, 1);
   }
 
   .dark {
@@ -211,4 +223,9 @@
   background: #e11d48;
   border: 4px solid #fff;
   box-shadow: 0 2px 6px rgb(15 23 42 / 0.45);
+}
+
+/* Story 24.1: giảm chuyển động tập trung — giữ mờ nhẹ ≤ 150ms, bỏ dịch chuyển */
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise-in, .animate-scale-in { animation: fade-in 150ms ease-out both !important; }
 }

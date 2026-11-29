@@ -33,7 +33,7 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
     <ConfirmContext.Provider value={confirm}>
       {children}
       <AlertDialog open={Boolean(pending)} onOpenChange={(open) => !open && close(false)}>
-        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl shadow-dialog">
           <AlertDialogHeader>
             <AlertDialogTitle>{pending?.title}</AlertDialogTitle>
             {pending?.description && <AlertDialogDescription className="text-base sm:text-sm text-slate-600">{pending.description}</AlertDialogDescription>}

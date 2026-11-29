@@ -9,8 +9,9 @@ import { cn } from '@/lib/utils';
  * Giữ API cũ (variant / size / loading / icon) để 36+ nơi gọi không phải sửa.
  * Khác shadcn gốc: cao 44px trên điện thoại (vùng chạm), "danger" giữ rose-600 (chữ trắng đạt tương phản 4.5:1).
  */
+// Story 24.1: dùng token duration-fast cho phản hồi nhấn
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-xl font-semibold cursor-pointer transition-[background-color,transform] duration-100 active:scale-[0.98] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60',
+  'inline-flex items-center justify-center gap-2 rounded-xl font-semibold cursor-pointer transition-[background-color,transform] duration-fast active:scale-[0.98] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60',
   {
     variants: {
       variant: {

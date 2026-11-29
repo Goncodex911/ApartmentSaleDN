@@ -5,7 +5,8 @@ import { useMapPins } from '../../hooks/useMapPins.js';
 import ApartmentMap, { MapFocus, MapView } from './ApartmentMap.js';
 import { MapQuickCard } from './MapQuickCard.js';
 import { PoiChips } from './PoiChips.js';
-import { CircleDot, Search, WifiOff } from 'lucide-react';
+import { CircleDot, Search } from 'lucide-react';
+import { EmptyArt } from '../ui/emptyArt.js';
 import { AddressSearchField } from '../apartment/AddressSearchField.js';
 
 interface MapPanelProps {
@@ -43,7 +44,7 @@ const store = (key: string, value: unknown) => {
 
 const MOVE_THRESHOLD_M = 500; // Story 15.3: kéo tâm bản đồ xa hơn mức này → gợi ý tìm lại
 const AUTO_SEARCH_DELAY_MS = 500;
-const chip = 'px-2.5 py-1 rounded-full bg-white/95 text-xs text-slate-700 shadow-sm';
+const chip = 'px-2.5 py-1 rounded-full bg-white/95 text-xs text-slate-700 shadow-float';
 const RADIUS_KM = ['1', '2', '3', '5']; // Story 22.6
 
 /**
@@ -167,7 +168,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
             <button
               type="button"
               onClick={() => setPlace({ name: focus.label, lng: focus.coordinates[0], lat: focus.coordinates[1] })}
-              className="pointer-events-auto min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-full bg-white text-sm font-semibold text-indigo-700 shadow-md border border-slate-200 active:bg-slate-100 transition-colors duration-150"
+              className="pointer-events-auto min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-full bg-white text-sm font-semibold text-indigo-700 shadow-float border border-slate-200 active:bg-slate-100 transition-colors duration-150"
             >
               <CircleDot className="w-4 h-4" aria-hidden /> Lọc trong bán kính
             </button>
@@ -181,7 +182,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
                   role="radio"
                   aria-checked={filters.radiusKm === km}
                   onClick={() => setPlace(filters.place, km)}
-                  className={`min-h-[44px] min-w-[44px] px-3 rounded-full text-sm font-semibold shadow-sm border transition-colors duration-150 ${filters.radiusKm === km ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-800 active:bg-slate-100'}`}
+                  className={`min-h-[44px] min-w-[44px] px-3 rounded-full text-sm font-semibold shadow-float border transition-colors duration-150 ${filters.radiusKm === km ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-800 active:bg-slate-100'}`}
                 >
                   {km} km
                 </button>
@@ -192,7 +193,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
             <button
               type="button"
               onClick={searchHere}
-              className="pointer-events-auto self-center min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-full bg-white text-indigo-700 text-sm font-semibold shadow-lg border border-slate-200 active:bg-slate-100 transition-colors duration-150"
+              className="pointer-events-auto self-center min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-full bg-white text-indigo-700 text-sm font-semibold shadow-float border border-slate-200 active:bg-slate-100 transition-colors duration-150"
             >
               <Search className="w-4 h-4" aria-hidden /> Tìm ở khu vực này
             </button>
@@ -224,7 +225,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
 
         {!online ? (
           <Overlay>
-            <WifiOff className="w-6 h-6 text-slate-400" aria-hidden />
+            <span className="text-slate-400"><EmptyArt kind="offline" /></span>
             Cần có mạng để xem bản đồ. Danh sách vẫn xem được khi mất mạng.
           </Overlay>
         ) : status === 'loading' && !bbox ? (

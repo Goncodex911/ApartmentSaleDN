@@ -13,7 +13,7 @@ export const PoiChips: React.FC<{ active: PoiGroup[]; onToggle: (group: PoiGroup
           type="button"
           aria-pressed={on}
           onClick={() => onToggle(id)}
-          className={`shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full text-sm font-semibold shadow-md transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 ${
+          className={`shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full text-sm font-semibold shadow-float transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 ${
             on ? `${bg} text-white` : 'bg-white text-slate-800 border border-slate-200 active:bg-slate-100'
           }`}
         >

@@ -13,6 +13,8 @@ interface SheetDragOptions {
   snapPoints?: number[]; // Tỉ lệ chiều cao màn hình, VD [0.5, 0.9]; không có = cao vừa nội dung
   enabled: boolean; // false trên máy tính (hộp thoại giữa màn hình, không kéo)
   expanded?: boolean; // true → trượt lên nấc cao nhất (Story 14.8)
+  skipOpenAnimation?: boolean; // Story 24.6: đã có chuyển cảnh ảnh lo phần mở → đặt sẵn tại chỗ
+  confirmClose?: () => Promise<boolean>; // Story 24.6: có thay đổi chưa lưu → bật về, hỏi rồi mới đóng
   onClose: () => void;
 }
 
@@ -21,7 +23,7 @@ interface SheetDragOptions {
  * thả tay → giữ vận tốc + chọn nấc gần điểm dừng dự đoán, đủ ngưỡng thì trượt xuống đóng.
  * Mọi chuyển động chạy từ vị trí đang hiện (chụp lại giữa chừng được). Đặt transform trực tiếp, không render lại React.
  */
-export function useSheetDrag({ sheetRef, overlayRef, contentRef, snapPoints, enabled, expanded, onClose }: SheetDragOptions) {
+export function useSheetDrag({ sheetRef, overlayRef, contentRef, snapPoints, enabled, expanded, skipOpenAnimation, confirmClose, onClose }: SheetDragOptions) {
   const y = useRef(0);
   const cancelAnim = useRef<() => void>(() => undefined);
   const closing = useRef(false);
@@ -31,6 +33,8 @@ export function useSheetDrag({ sheetRef, overlayRef, contentRef, snapPoints, ena
   onCloseRef.current = onClose;
   const snapRef = useRef(snapPoints);
   snapRef.current = snapPoints;
+  const confirmRef = useRef(confirmClose);
+  confirmRef.current = confirmClose;
 
   const height = () => sheetRef.current?.offsetHeight || window.innerHeight;
   // Vị trí translateY của từng nấc (0 = cao nhất có thể); không có nấc → chỉ 1 vị trí 0
@@ -57,23 +61,44 @@ export function useSheetDrag({ sheetRef, overlayRef, contentRef, snapPoints, ena
     cancelAnim.current = animateSpring(y.current, target, velocity, apply, done);
   }, [apply]);
 
-  const dismiss = useCallback((velocity = 0) => {
+  // Gỡ hộp: ẩn hẳn trước khi gỡ để chuyển cảnh ảnh (24.3) không chụp ảnh đang nằm ngoài màn hình
+  const finish = useCallback(() => {
+    if (sheetRef.current) sheetRef.current.style.display = 'none';
+    onCloseRef.current();
+  }, [sheetRef]);
+
+  const dismiss = useCallback(async (velocity = 0) => {
     if (closing.current) return;
     closing.current = true;
+    if (confirmRef.current) {
+      if (enabled) moveTo(snaps()[0]); // Bật về chỗ cũ trong lúc hỏi
+      if (!(await confirmRef.current())) {
+        closing.current = false;
+        return;
+      }
+      velocity = 0;
+    }
     if (!enabled) return onCloseRef.current();
     if (prefersReducedMotion()) {
       // Giảm chuyển động: mờ dần thay vì trượt
       [sheetRef.current, overlayRef.current].forEach((el) => el && Object.assign(el.style, { transition: 'opacity 150ms', opacity: '0' }));
-      setTimeout(() => onCloseRef.current(), 150);
+      setTimeout(finish, 150);
       return;
     }
-    moveTo(height(), Math.max(velocity, 0), () => onCloseRef.current());
-  }, [enabled, moveTo, sheetRef, overlayRef]);
+    moveTo(height(), Math.max(velocity, 0), finish);
+  }, [enabled, moveTo, snaps, finish, sheetRef, overlayRef]);
 
   // Mở: trượt từ dưới lên nấc đầu tiên (nấc thấp nhất)
   useEffect(() => {
     if (!enabled) return;
     const list = snaps();
+    if (skipOpenAnimation) return apply(list[list.length - 1]);
+    if (prefersReducedMotion()) {
+      // Giảm chuyển động (Story 24.6): hiện tại chỗ bằng mờ 150ms thay vì trượt lên
+      apply(list[list.length - 1]);
+      sheetRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], 150);
+      return;
+    }
     apply(height());
     moveTo(list[list.length - 1]);
     return () => cancelAnim.current();
