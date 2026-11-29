@@ -199,7 +199,7 @@ export const ApartmentsPage: React.FC = () => {
 
         {view === 'map' ? (
           <Suspense fallback={<div className="-mx-4 sm:mx-0 h-map bg-slate-200/70 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
-            <MapPanel filters={filters} query={query} hasFilters={filterCount > 0} onClearFilters={() => applyFilters(EMPTY_FILTERS)} onOpen={openById} pinActions={tourAction} onCount={setMapTotal} />
+            <MapPanel filters={filters} query={query} hasFilters={filterCount > 0} onClearFilters={() => applyFilters(EMPTY_FILTERS)} onOpen={openById} pinActions={tourAction} onCount={setMapTotal} onFiltersChange={applyFilters} />
           </Suspense>
         ) : status === 'loading' ? (
           // Story 12.5: khung chờ đúng hình thẻ của kiểu xem đang chọn

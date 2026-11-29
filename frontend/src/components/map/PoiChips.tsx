@@ -4,7 +4,7 @@ import { POI_GROUPS } from './poiStyle.js';
 
 /** Story 15.4: dải chip bật / tắt nhóm tiện ích trên bản đồ — cuộn ngang, chạm ≥ 44px, aria-pressed. */
 export const PoiChips: React.FC<{ active: PoiGroup[]; onToggle: (group: PoiGroup) => void }> = ({ active, onToggle }) => (
-  <div role="group" aria-label="Tiện ích trên bản đồ" className="absolute left-2 right-[60px] top-2 z-[900] flex gap-1.5 overflow-x-auto no-scrollbar">
+  <div role="group" aria-label="Tiện ích trên bản đồ" className="absolute left-2 right-[60px] top-[60px] z-[900] flex gap-1.5 overflow-x-auto no-scrollbar">
     {POI_GROUPS.map(({ id, label, icon: Icon, bg }) => {
       const on = active.includes(id);
       return (

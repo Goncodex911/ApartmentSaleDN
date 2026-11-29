@@ -22,6 +22,7 @@ export function activeChips(f: ApartmentFilterValues): FilterChip[] {
   );
   if (f.missingInfo) chips.push({ key: 'missing-info', label: 'Thiếu thông tin', clear: { missingInfo: false } });
   if (f.needsLocation) chips.push({ key: 'needs-location', label: NEEDS_LOCATION_LABEL, clear: { needsLocation: false } });
+  if (f.place) chips.push({ key: 'place', label: `Gần ${f.place.name} · ${f.radiusKm} km`, clear: { place: null } }); // Story 22.6
   if (f.landmark) chips.push({ key: 'lm', label: `${f.landmarkName || 'Điểm mốc'} · ${f.radiusKm} km`, clear: { landmark: '', landmarkName: '' } });
   AMENITY_KEYS.forEach((key) => {
     if (f[key]) chips.push({ key, label: AMENITIES.find((a) => a.key === key)!.label, clear: { [key]: false } });

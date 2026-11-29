@@ -6,6 +6,7 @@ import ApartmentMap, { MapView } from './ApartmentMap.js';
 import { MapQuickCard } from './MapQuickCard.js';
 import { PoiChips } from './PoiChips.js';
 import { Search, WifiOff } from 'lucide-react';
+import { AddressSearchField } from '../apartment/AddressSearchField.js';
 
 interface MapPanelProps {
   filters: ApartmentFilterValues;
@@ -15,6 +16,7 @@ interface MapPanelProps {
   onOpen: (id: string) => void;
   pinActions?: (pin: MapPin) => React.ReactNode;
   onCount?: (total: number) => void; // Story 19.7: số căn của bản đồ (ghim + căn chưa có vị trí) cho tiêu đề trang
+  onFiltersChange: (next: ApartmentFilterValues) => void; // Story 22.6: chọn địa điểm / đổi bán kính
 }
 
 const Overlay: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -42,12 +44,13 @@ const store = (key: string, value: unknown) => {
 const MOVE_THRESHOLD_M = 500; // Story 15.3: kéo tâm bản đồ xa hơn mức này → gợi ý tìm lại
 const AUTO_SEARCH_DELAY_MS = 500;
 const chip = 'px-2.5 py-1 rounded-full bg-white/95 text-xs text-slate-700 shadow-sm';
+const RADIUS_KM = ['1', '2', '3', '5']; // Story 22.6
 
 /**
  * Chế độ Bản đồ của Bảng hàng (Story 11.2) — tải riêng (React.lazy) cùng Leaflet để không làm chậm lần mở danh sách.
  * Story 15.3: "Tìm ở khu vực này" / tự tìm khi di chuyển. Story 15.4: vòng bán kính điểm mốc + lớp tiện ích Đà Nẵng.
  */
-const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClearFilters, onOpen, pinActions, onCount }) => {
+const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClearFilters, onOpen, pinActions, onCount, onFiltersChange }) => {
   const [bbox, setBbox] = useState<string>();
   const { pins, withoutLocation, landmark, truncated, status, reload } = useMapPins(filters, query, bbox);
   useEffect(() => {
@@ -115,6 +118,10 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
     [autoSearch, searchHere]
   );
 
+  // Story 22.6: địa điểm tìm trên bản đồ → lọc bán kính (thay điểm mốc định sẵn); bản đồ tự canh vừa vòng tròn (15.4)
+  const setPlace = (place: ApartmentFilterValues['place'], radiusKm = filters.radiusKm || '2') =>
+    onFiltersChange({ ...filters, place, landmark: '', landmarkName: '', radiusKm });
+
   const showAll = () => {
     setBbox(undefined);
     anchorRef.current = null;
@@ -128,9 +135,33 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
     <>
       <div className="relative -mx-4 sm:mx-0 h-map sm:rounded-2xl overflow-hidden border-y sm:border border-slate-200 isolate">
         <ApartmentMap pins={pins} selectedIds={selectedIds} onSelect={setSelectedIds} landmark={landmark} pois={visiblePois} fitToPins={!bbox} onViewChange={onViewChange} />
+        {/* Story 22.6: nổi trên cả lớp "không có căn" (z-1100) để vẫn tìm lại được */}
+        <div className="absolute left-2 right-[60px] top-2 z-[1150]">
+          <AddressSearchField
+            key={filters.place ? 'place' : 'none'} // Chọn / bỏ địa điểm → ô làm mới (tên đã hiện ở chip "Gần … · N km")
+            placeholder="Tìm địa điểm: đường, tòa nhà, link Google Maps"
+            onPick={(place) => setPlace({ name: place.label, lng: place.coordinates[0], lat: place.coordinates[1] })}
+          />
+        </div>
         <PoiChips active={poiGroups} onToggle={togglePoi} />
 
-        <div className="absolute left-2 right-[60px] top-14 z-[900] flex flex-col items-start gap-1.5 pointer-events-none">
+        <div className="absolute left-2 right-[60px] top-[108px] z-[900] flex flex-col items-start gap-1.5 pointer-events-none">
+          {filters.place && (
+            <div role="radiogroup" aria-label="Bán kính quanh địa điểm" className="pointer-events-auto flex gap-1.5">
+              {RADIUS_KM.map((km) => (
+                <button
+                  key={km}
+                  type="button"
+                  role="radio"
+                  aria-checked={filters.radiusKm === km}
+                  onClick={() => setPlace(filters.place, km)}
+                  className={`min-h-[44px] min-w-[44px] px-3 rounded-full text-sm font-semibold shadow-sm border transition-colors duration-150 ${filters.radiusKm === km ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-800 active:bg-slate-100'}`}
+                >
+                  {km} km
+                </button>
+              ))}
+            </div>
+          )}
           {showSearchHere && !bbox && (
             <button
               type="button"
@@ -179,8 +210,16 @@ const MapPanel: React.FC<MapPanelProps> = ({ filters, query, hasFilters, onClear
           </Overlay>
         ) : status === 'ready' && pins.length === 0 && withoutLocation === 0 && !bbox ? (
           <Overlay>
-            <p className="text-base font-semibold text-slate-800">Không có căn phù hợp bộ lọc</p>
-            {hasFilters && (
+            <p className="text-base font-semibold text-slate-800">
+              {filters.place ? `Không có căn trong ${filters.radiusKm} km quanh ${filters.place.name}` : 'Không có căn phù hợp bộ lọc'}
+            </p>
+            {filters.place && filters.radiusKm !== '5' && (
+              <button type="button" onClick={() => setPlace(filters.place, '5')} className="h-11 px-5 rounded-xl bg-indigo-600 text-white font-semibold">Tăng lên 5 km</button>
+            )}
+            {filters.place && (
+              <button type="button" onClick={() => setPlace(null)} className="h-11 px-5 rounded-xl border border-slate-300 bg-white font-semibold">Bỏ lọc vị trí</button>
+            )}
+            {hasFilters && !filters.place && (
               <button type="button" onClick={onClearFilters} className="h-11 px-5 rounded-xl border border-slate-300 bg-white font-semibold">Xóa bộ lọc</button>
             )}
           </Overlay>
