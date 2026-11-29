@@ -13,6 +13,7 @@ import { Badge } from '../components/ui/Badge.js';
 import { EmptyState } from '../components/ui/EmptyState.js';
 import { Button } from '../components/ui/Button.js';
 import { Skeleton } from '../components/ui/Skeleton.js';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table';
 
 const FILTER_KEYS = ['category', 'severity', 'userId', 'range', 'from', 'to'] as const;
 
@@ -85,38 +86,39 @@ export const AdminAuditLogsPage: React.FC = () => {
       <>
         <ul className="space-y-2 lg:hidden">{items.map((log) => <AuditLogItem key={log._id} log={log} onOpen={setSelected} />)}</ul>
         <div className="hidden lg:block overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-slate-600">
-              <tr>
+          {/* Story 22.5: dùng shadcn Table, giữ nguyên cột và giao diện */}
+          <Table>
+            <TableHeader className="bg-slate-50 text-left text-slate-600">
+              <TableRow className="hover:bg-transparent">
                 {['Thời gian', 'Người thực hiện', 'Hành động', 'Đối tượng', 'IP · Thiết bị'].map((head) => (
-                  <th key={head} scope="col" className="px-3 py-2.5 font-semibold">{head}</th>
+                  <TableHead key={head} scope="col" className="h-auto px-3 py-2.5 font-semibold text-slate-600">{head}</TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {items.map((log) => {
                 const meta = actionMeta(log.action);
                 return (
-                  <tr key={log._id} onClick={() => setSelected(log)} className="border-t border-slate-100 cursor-pointer hover:bg-slate-50 transition-colors duration-100">
-                    <td className="px-3 py-2.5 tabular-nums whitespace-nowrap text-slate-700">{formatDateTime(log.createdAt)}</td>
-                    <td className="px-3 py-2.5">
+                  <TableRow key={log._id} onClick={() => setSelected(log)} className="border-slate-100 cursor-pointer hover:bg-slate-50 transition-colors duration-100">
+                    <TableCell className="px-3 py-2.5 tabular-nums whitespace-nowrap text-slate-700">{formatDateTime(log.createdAt)}</TableCell>
+                    <TableCell className="px-3 py-2.5">
                       <span className="font-medium text-slate-900">{log.userName || 'Không rõ'}</span>
                       <span className="block text-xs text-slate-600">{roleText(log.userRole)}</span>
-                    </td>
-                    <td className="px-3 py-2.5"><Badge tone={meta.tone} icon={meta.icon}>{meta.label}</Badge></td>
-                    <td className="px-3 py-2.5 max-w-xs">
+                    </TableCell>
+                    <TableCell className="px-3 py-2.5"><Badge tone={meta.tone} icon={meta.icon}>{meta.label}</Badge></TableCell>
+                    <TableCell className="px-3 py-2.5 max-w-xs">
                       {/* Nút trong ô: bàn phím Tab tới được, Enter mở chi tiết */}
                       <button type="button" onClick={() => setSelected(log)} className="block w-full text-left font-medium text-slate-900 truncate hover:text-indigo-700">
                         {log.targetTitle || '—'}
                       </button>
                       <span className="block text-xs text-slate-600 truncate">{detailText(log)}</span>
-                    </td>
-                    <td className="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">{log.ipAddress || '—'}<span className="block">{deviceOf(log.userAgent)}</span></td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">{log.ipAddress || '—'}<span className="block">{deviceOf(log.userAgent)}</span></TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       </>
     );

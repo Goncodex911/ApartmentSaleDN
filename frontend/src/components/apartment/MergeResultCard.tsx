@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { ingestionApi } from '../../api/ingestionApi.js';
 import { formatVnd } from '../../utils/format.js';
+import { useConfirm } from '../layout/ConfirmProvider.js';
 
 interface ApartmentSummary {
   _id: string;
@@ -36,6 +37,7 @@ export const MergeResultCard: React.FC<MergeResultCardProps> = ({ result, onView
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
+  const confirm = useConfirm();
 
   const merged = result.isDuplicate && result.subListingId ? result.apartment : undefined;
   const candidate = merged || result.possibleDuplicateOf;
@@ -55,9 +57,10 @@ export const MergeResultCard: React.FC<MergeResultCardProps> = ({ result, onView
     }
   };
 
-  const split = () =>
-    window.confirm('Tách tin vừa dán thành căn mới riêng? AI sẽ đọc lại tin gốc để tạo căn.') &&
-    run('split', () => ingestionApi.split(result.masterApartmentId!, result.subListingId!), 'Đã tách thành căn mới.');
+  const split = async () => {
+    const ok = await confirm({ title: 'Tách thành căn mới?', description: 'AI sẽ đọc lại tin gốc để tạo căn riêng.', confirmText: 'Tách căn' });
+    if (ok) run('split', () => ingestionApi.split(result.masterApartmentId!, result.subListingId!), 'Đã tách thành căn mới.');
+  };
   // Story 21.3: giữ riêng xong → mở form sửa căn vừa tạo để thêm ảnh
   const keep = () =>
     run('keep', async () => {
@@ -65,9 +68,10 @@ export const MergeResultCard: React.FC<MergeResultCardProps> = ({ result, onView
       await onEdit(result.apartmentId!, true);
     }, 'Đã giữ là căn riêng.');
   const edit = () => run('edit', () => onEdit(candidate._id, false), '');
-  const mergeInto = () =>
-    window.confirm(`Gộp căn vừa tạo vào "${candidate.title}"? Căn vừa tạo sẽ chuyển vào Thùng rác.`) &&
-    run('merge', () => ingestionApi.mergeInto(result.apartmentId!, candidate._id), 'Đã gộp vào căn có sẵn.');
+  const mergeInto = async () => {
+    const ok = await confirm({ title: `Gộp vào "${candidate.title}"?`, description: 'Căn vừa tạo sẽ chuyển vào Thùng rác.', confirmText: 'Gộp căn', tone: 'danger' });
+    if (ok) run('merge', () => ingestionApi.mergeInto(result.apartmentId!, candidate._id), 'Đã gộp vào căn có sẵn.');
+  };
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-3">

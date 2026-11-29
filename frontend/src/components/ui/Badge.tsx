@@ -1,6 +1,7 @@
 import React from 'react';
 import { Apartment } from '../../api/apartmentApi.js';
 import { STATUS_STYLE } from '../../utils/statusStyle.js';
+import { cn } from '@/lib/utils';
 
 // soft = nền nhạt + viền mảnh + chữ đậm (dễ đọc ngoài trời); solid = nền đậm chữ trắng
 const TONES = {
@@ -20,10 +21,10 @@ type BadgeProps = {
 };
 
 /** Huy hiệu dùng chung (Story 12.1); tone nhận cả trạng thái căn (AVAILABLE…) → màu lấy từ STATUS_STYLE. */
-export const Badge: React.FC<BadgeProps> = ({ tone = 'neutral', variant = 'soft', icon: Icon, className = '', children }) => {
+export const Badge: React.FC<BadgeProps> = ({ tone = 'neutral', variant = 'soft', icon: Icon, className, children }) => {
   const palette = tone in STATUS_STYLE ? STATUS_STYLE[tone as Apartment['status']] : TONES[tone as keyof typeof TONES];
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${variant === 'soft' ? `border ${palette.soft}` : palette.solid} ${className}`}>
+    <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold', variant === 'soft' ? ['border', palette.soft] : palette.solid, className)}>
       {Icon && <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden />}
       {children}
     </span>

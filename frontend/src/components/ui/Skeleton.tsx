@@ -1,8 +1,9 @@
 import React from 'react';
 import { Card } from './Card.js';
+import { cn } from '@/lib/utils';
 
 /** Khối chờ có vệt sáng lướt qua (Story 12.5) — lớp `.skeleton` trong index.css, tự đứng yên khi "giảm chuyển động". */
-export const Skeleton: React.FC<{ className?: string }> = ({ className = '' }) => <div className={`skeleton rounded-md ${className}`} aria-hidden />;
+export const Skeleton: React.FC<{ className?: string }> = ({ className }) => <div className={cn('skeleton rounded-md', className)} aria-hidden />;
 
 /**
  * Thẻ căn giả lập đúng kích thước thẻ thật (Story 12.5) → dữ liệu về không làm giật bố cục.

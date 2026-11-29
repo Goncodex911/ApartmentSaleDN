@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { History, Info, Loader2, Play, Radio, RefreshCw, Search, Square } from 'lucide-react';
 import { TelegramDialog } from '../../../api/telegramUserbotApi.js';
 import { ui } from './telegramUi.js';
+import { Tabs, TabsList, TabsTrigger } from '@/components/shadcn/tabs';
+import { cn } from '@/lib/utils';
 
 export interface ScrapeTarget {
   chat: string;
@@ -89,10 +91,29 @@ export const ScrapeSetupCard: React.FC<Props> = (props) => {
             </button>
           )}
         </div>
-        <div role="tablist" aria-label="Nguồn nhóm" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">
-          <button type="button" role="tab" aria-selected={source === 'LIST'} onClick={() => setSource('LIST')} className={ui.segment(source === 'LIST')}>Nhóm đã tham gia</button>
-          <button type="button" role="tab" aria-selected={source === 'LINK'} onClick={() => setSource('LINK')} className={ui.segment(source === 'LINK')}>Dán link nhóm</button>
-        </div>
+        {/* Story 22.3: dùng Tabs shadcn cho nguồn nhóm */}
+        <Tabs value={source} onValueChange={(v) => setSource(v as 'LIST' | 'LINK')}>
+          <TabsList aria-label="Nguồn nhóm" className="grid w-full h-auto grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">
+            <TabsTrigger
+              value="LIST"
+              className={cn(
+                ui.segment(false),
+                'min-h-[44px] data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-sm'
+              )}
+            >
+              Nhóm đã tham gia
+            </TabsTrigger>
+            <TabsTrigger
+              value="LINK"
+              className={cn(
+                ui.segment(false),
+                'min-h-[44px] data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-sm'
+              )}
+            >
+              Dán link nhóm
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
         {source === 'LIST' ? (
           dialogs.length === 0 ? (

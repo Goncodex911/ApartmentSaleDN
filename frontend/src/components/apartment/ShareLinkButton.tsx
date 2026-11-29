@@ -4,6 +4,7 @@ import { copyText } from '../../utils/clipboard.js';
 import { tapFeedback } from '../../utils/haptics.js';
 import { Lang, getShareLang, withLang } from '../../utils/shareLang.js';
 import { BottomSheet } from '../layout/BottomSheet.js';
+import { IconTooltip } from '../ui/IconTooltip.js';
 import { Link2, Loader2, Copy, Check, ExternalLink, Eye, X } from 'lucide-react';
 
 interface ShareLinkButtonProps {
@@ -77,16 +78,17 @@ export const ShareLinkButton: React.FC<ShareLinkButtonProps> = ({ apartmentId, d
     return (
       // Chặn lan sự kiện: bảng trượt render qua portal nhưng React vẫn truyền click lên thẻ căn → không mở chi tiết
       <span onClick={(e) => e.stopPropagation()} className="contents">
-        <button
-          type="button"
-          onClick={handleLoadLink}
-          disabled={disabled}
-          aria-label="Tạo link xem phòng cho khách"
-          title={disabled ? 'Căn đã cho thuê' : 'Tạo link khách'}
-          className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl bg-slate-100 text-slate-800 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          <Link2 className="w-4 h-4" aria-hidden />
-        </button>
+        <IconTooltip label="Tạo link xem phòng cho khách">
+          <button
+            type="button"
+            onClick={handleLoadLink}
+            disabled={disabled}
+            aria-label="Tạo link xem phòng cho khách"
+            className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl bg-slate-100 text-slate-800 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Link2 className="w-4 h-4" aria-hidden />
+          </button>
+        </IconTooltip>
         {open && (
           <BottomSheet title="Link xem phòng" onClose={() => setOpen(false)} showClose>
             <div className="space-y-3 text-sm">{details}</div>

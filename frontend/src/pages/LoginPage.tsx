@@ -4,6 +4,8 @@ import { authApi } from '../api/authApi.js';
 import { clearOfflineData } from '../utils/offlineCache.js';
 import { Loader2, ArrowRight, Eye, EyeOff, Phone, Lock, UserRound } from 'lucide-react';
 import { ACTIVITY_LOG_NOTICE } from '../utils/format.js';
+import { Tabs, TabsList, TabsTrigger } from '@/components/shadcn/tabs';
+import { cn } from '@/lib/utils';
 
 type Role = 'MANAGER' | 'COLLABORATOR';
 const ROLES: { value: Role; label: string }[] = [
@@ -81,25 +83,27 @@ export const LoginPage: React.FC = () => {
 
       <main className="relative -mt-12 flex-1 px-4 pb-badge-safe">
         <div className="mx-auto w-full max-w-md bg-white rounded-3xl shadow-xl shadow-slate-900/10 p-5 sm:p-7">
-          {/* Tab: thanh trượt nền trắng di chuyển theo lựa chọn */}
-          <div role="tablist" className="relative grid grid-cols-2 p-1 mb-5 bg-slate-100 rounded-xl">
-            <span
-              aria-hidden
-              className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none ${isLoginTab ? '' : 'translate-x-full'}`}
-            />
-            {[true, false].map((login) => (
-              <button
-                key={String(login)}
-                type="button"
-                role="tab"
-                aria-selected={isLoginTab === login}
-                onClick={() => switchTab(login)}
-                className={`relative h-11 text-sm font-semibold rounded-lg transition-colors ${isLoginTab === login ? 'text-brand-navy' : 'text-slate-500'}`}
-              >
-                {login ? 'Đăng nhập' : 'Đăng ký mới'}
-              </button>
-            ))}
-          </div>
+          {/* Story 22.3: dùng Tabs shadcn, giữ thanh trượt nền trắng di chuyển theo lựa chọn */}
+          <Tabs value={isLoginTab ? 'login' : 'register'} onValueChange={(v) => switchTab(v === 'login')} className="mb-5">
+            <TabsList className="relative grid w-full h-auto grid-cols-2 p-1 bg-slate-100 rounded-xl">
+              <span
+                aria-hidden
+                className={cn(
+                  'absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none',
+                  !isLoginTab && 'translate-x-full'
+                )}
+              />
+              {(['login', 'register'] as const).map((tabKey) => (
+                <TabsTrigger
+                  key={tabKey}
+                  value={tabKey}
+                  className="relative min-h-[44px] h-11 text-sm font-semibold rounded-lg text-slate-500 data-[state=active]:bg-transparent data-[state=active]:text-brand-navy data-[state=active]:shadow-none"
+                >
+                  {tabKey === 'login' ? 'Đăng nhập' : 'Đăng ký mới'}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
 
           {notice && <p role="status" className="mb-4 p-3 rounded-xl bg-emerald-50 text-sm text-emerald-800">{notice}</p>}
           {error && <p role="alert" className="mb-4 p-3 rounded-xl bg-rose-50 text-sm text-rose-700">{error}</p>}

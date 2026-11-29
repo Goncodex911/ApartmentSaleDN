@@ -1,18 +1,19 @@
 import React, { useId } from 'react';
+import { cn } from '@/lib/utils';
 
 /**
  * Ô nhập chuẩn (Story 12.1): cao 44px, bo rounded-xl, chữ 16px trên điện thoại (iPhone không tự phóng to),
  * viền focus màu accent. Dùng chung cho Input / Select / Textarea và cho `inputClass` của form cũ.
  */
 export const fieldClass =
-  'w-full h-11 px-3 text-base sm:text-sm text-slate-900 bg-white border border-slate-200 rounded-xl placeholder:text-slate-400 transition-shadow focus:outline-none focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/20 aria-[invalid=true]:border-rose-500 disabled:bg-slate-100 disabled:text-slate-500';
+  'w-full h-11 px-3 text-base sm:text-sm text-slate-900 bg-background border border-input rounded-xl placeholder:text-muted-foreground transition-shadow focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 aria-[invalid=true]:border-rose-500 disabled:bg-slate-100 disabled:text-slate-500';
 
 type FieldMeta = { label?: string; error?: string; hint?: string; wrapperClassName?: string };
 
 /** Nhãn + lỗi (ngay dưới ô, có aria-describedby) + gợi ý — bọc quanh 1 ô nhập bất kỳ. */
-function FieldFrame({ id, label, error, hint, wrapperClassName = '', children }: FieldMeta & { id: string; children: React.ReactNode }) {
+function FieldFrame({ id, label, error, hint, wrapperClassName, children }: FieldMeta & { id: string; children: React.ReactNode }) {
   return (
-    <div className={`space-y-1 ${wrapperClassName}`}>
+    <div className={cn('space-y-1', wrapperClassName)}>
       {label && <label htmlFor={id} className="block text-sm font-medium text-slate-700">{label}</label>}
       {children}
       {error ? (
@@ -35,7 +36,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
     const id = givenId || autoId;
     return (
       <FieldFrame id={id} label={label} error={error} hint={hint} wrapperClassName={wrapperClassName}>
-        <input ref={ref} id={id} className={`${fieldClass} ${className}`} {...describe(id, { error, hint })} {...rest} />
+        <input ref={ref} id={id} className={cn(fieldClass, className)} {...describe(id, { error, hint })} {...rest} />
       </FieldFrame>
     );
   }
@@ -48,7 +49,7 @@ export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttrib
     const id = givenId || autoId;
     return (
       <FieldFrame id={id} label={label} error={error} hint={hint} wrapperClassName={wrapperClassName}>
-        <select ref={ref} id={id} className={`${fieldClass} ${className}`} {...describe(id, { error, hint })} {...rest}>
+        <select ref={ref} id={id} className={cn(fieldClass, className)} {...describe(id, { error, hint })} {...rest}>
           {children}
         </select>
       </FieldFrame>
@@ -63,7 +64,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
     const id = givenId || autoId;
     return (
       <FieldFrame id={id} label={label} error={error} hint={hint} wrapperClassName={wrapperClassName}>
-        <textarea ref={ref} id={id} className={`${fieldClass} h-auto py-2.5 ${className}`} {...describe(id, { error, hint })} {...rest} />
+        <textarea ref={ref} id={id} className={cn(fieldClass, 'h-auto py-2.5', className)} {...describe(id, { error, hint })} {...rest} />
       </FieldFrame>
     );
   }

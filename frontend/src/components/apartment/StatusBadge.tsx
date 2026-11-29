@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { toast } from 'sonner';
 import { apartmentApi, LeaseInput } from '../../api/apartmentApi.js';
 import { LeaseFormSheet } from './LeaseFormSheet.js';
 import { ChevronDown, CheckCircle2, Clock, AlertCircle, Ban } from 'lucide-react';
@@ -72,7 +73,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       setLeaseOpen(true);
       return;
     }
-    await save(newStatus, date).catch((err) => alert(err.response?.data?.message || 'Lỗi cập nhật trạng thái'));
+    await save(newStatus, date).catch((err) => toast.error(err.response?.data?.message || 'Lỗi cập nhật trạng thái'));
   };
 
   // Story 12.1: màu lấy từ STATUS_STYLE (trước đây Sắp trống / Đã cọc bị ngược màu so với thẻ căn và bản đồ)

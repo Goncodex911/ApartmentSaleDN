@@ -4,17 +4,11 @@ import { SystemSettings, adminApi } from '../../api/adminApi.js';
 import { DashboardSection } from './DashboardParts.js';
 import { Button } from '../ui/Button.js';
 import { fieldClass } from '../ui/Input.js';
+import { useConfirm } from '../layout/ConfirmProvider.js';
+import { Switch } from '@/components/shadcn/switch';
+import { cn } from '@/lib/utils';
 
 const errorText = (err: any) => err.response?.data?.message || 'Không lưu được, vui lòng thử lại';
-
-/** Công tắc bật/tắt: vùng chạm 44px, đọc được bằng trình đọc màn hình (role="switch"). */
-const Switch: React.FC<{ checked: boolean; label: string; disabled?: boolean; onChange: (next: boolean) => void }> = ({ checked, label, disabled, onChange }) => (
-  <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)} className="shrink-0 h-11 px-1 flex items-center cursor-pointer disabled:opacity-60">
-    <span className={`w-11 h-6 rounded-full p-0.5 transition-colors ${checked ? 'bg-emerald-600' : 'bg-slate-300'}`}>
-      <span className={`block w-5 h-5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${checked ? 'translate-x-5' : ''}`} />
-    </span>
-  </button>
-);
 
 /**
  * [ADMIN] Nhóm Telegram nguồn (Story 13.5): thêm / tạm dừng / xóa — có hiệu lực ngay, không khởi động lại máy chủ.
@@ -25,6 +19,7 @@ export const TelegramSourcesSection: React.FC<{ settings: SystemSettings; onChan
   const [chatId, setChatId] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const confirm = useConfirm();
 
   const run = async (key: string, action: () => Promise<SystemSettings>) => {
     setBusy(key);
@@ -63,18 +58,37 @@ export const TelegramSourcesSection: React.FC<{ settings: SystemSettings; onChan
       <ul className="divide-y divide-slate-100">
         {settings.telegramSources.map((source) => (
           <li key={source.chatId} className="flex items-center gap-2 py-2">
-            <div className="flex-1 min-w-0">
-              <p className={`font-medium truncate ${source.active ? 'text-slate-900' : 'text-slate-600'}`}>{source.name}</p>
-              <p className="text-xs text-slate-600 break-words">
-                {source.chatId} · {source.active ? 'Đang bật' : 'Tạm dừng'} · {source.weeklyCount} tin / 7 ngày
-              </p>
-            </div>
-            <Switch checked={source.active} label={`Bật nhóm ${source.name}`} disabled={!!busy} onChange={(active) => run(source.chatId, () => adminApi.toggleTelegramSource(source.chatId, active))} />
+            {/* Story 22.3: bọc tên nhóm + Switch shadcn trong label để chạm cả dòng ≥ 44px */}
+            <label
+              htmlFor={`tg-source-${source.chatId}`}
+              className={cn(
+                'flex-1 min-w-0 min-h-[44px] flex items-center gap-2 cursor-pointer',
+                busy && 'opacity-60 cursor-not-allowed'
+              )}
+            >
+              <div className="flex-1 min-w-0">
+                <p className={cn('font-medium truncate', source.active ? 'text-slate-900' : 'text-slate-600')}>{source.name}</p>
+                <p className="text-xs text-slate-600 break-words">
+                  {source.chatId} · {source.active ? 'Đang bật' : 'Tạm dừng'} · {source.weeklyCount} tin / 7 ngày
+                </p>
+              </div>
+              <Switch
+                id={`tg-source-${source.chatId}`}
+                checked={source.active}
+                aria-label={`Bật nhóm ${source.name}`}
+                disabled={!!busy}
+                onCheckedChange={(active) => run(source.chatId, () => adminApi.toggleTelegramSource(source.chatId, active))}
+                className="data-[state=checked]:bg-emerald-600"
+              />
+            </label>
             <button
               type="button"
               aria-label={`Xóa nhóm ${source.name}`}
               disabled={!!busy}
-              onClick={() => window.confirm(`Xóa nhóm "${source.name}" khỏi nguồn cào tin?`) && run(source.chatId, () => adminApi.removeTelegramSource(source.chatId))}
+              onClick={async () => {
+                const ok = await confirm({ title: `Xóa nhóm "${source.name}"?`, description: 'Nhóm sẽ bị gỡ khỏi nguồn cào tin.', confirmText: 'Xóa nhóm', tone: 'danger' });
+                if (ok) run(source.chatId, () => adminApi.removeTelegramSource(source.chatId));
+              }}
               className="shrink-0 w-11 h-11 flex items-center justify-center rounded-xl text-slate-600 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
             >
               <Trash2 className="w-5 h-5" aria-hidden />

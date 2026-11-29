@@ -7,6 +7,7 @@ import { Phone, MessageCircle, Trash2, Send } from 'lucide-react';
 import { BottomSheet } from '../layout/BottomSheet.js';
 import { Button } from '../ui/Button.js';
 import { Input } from '../ui/Input.js';
+import { useConfirm } from '../layout/ConfirmProvider.js';
 
 interface LeadDetailModalProps {
   lead: Lead;
@@ -25,6 +26,7 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ lead, pendingS
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const confirm = useConfirm();
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -62,8 +64,8 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ lead, pendingS
       setNote('');
     });
 
-  const deleteLead = () => {
-    if (!window.confirm(`Xóa khách "${lead.name}"? Không thể hoàn tác.`)) return;
+  const deleteLead = async () => {
+    if (!(await confirm({ title: `Xóa khách "${lead.name}"?`, description: 'Không thể hoàn tác.', confirmText: 'Xóa khách', tone: 'danger' }))) return;
     run(async () => {
       await leadApi.remove(lead._id);
       onDeleted(lead._id);
