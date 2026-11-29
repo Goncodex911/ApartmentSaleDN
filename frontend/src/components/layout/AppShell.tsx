@@ -2,6 +2,7 @@ import React, { Suspense, createContext, lazy, useContext, useEffect, useMemo, u
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { User, authApi } from '../../api/authApi.js';
 import { submissionApi } from '../../api/submissionApi.js';
+import { Apartment, apartmentApi } from '../../api/apartmentApi.js';
 import { useCurrentUser } from '../../hooks/useCurrentUser.js';
 import { notifySubmissionsChanged, usePendingSubmissionCount } from '../../hooks/useSubmissions.js';
 import { APARTMENTS_CHANGED } from '../../hooks/useApartmentSearch.js';
@@ -46,6 +47,13 @@ export const AppShell: React.FC = () => {
   const pendingCount = usePendingSubmissionCount(isManager);
   const liveUpdates = useRealtimeInventory(user); // Story 11.4: kho phòng cập nhật tức thì
   const close = () => setPanel(null);
+  // Story 21.3: nhập tin AI xong → mở form sửa căn vừa tạo để thêm ảnh (lỗi tải căn → hộp Nhập tin tự báo)
+  const [editing, setEditing] = useState<{ apartment: Apartment; notice?: string } | null>(null);
+  const openEdit = async (apartmentId: string, fromAi: boolean) => {
+    const { data } = await apartmentApi.getApartmentById(apartmentId);
+    setEditing({ apartment: data, notice: fromAi ? 'Căn vừa nhập bằng AI — thêm ảnh và kiểm tra thông tin' : undefined });
+    setPanel(null);
+  };
   // Story 13.9: đang dùng mật khẩu tạm Admin cấp → mỗi lần mở app tự mở bảng Đổi mật khẩu (đóng tạm được, không khóa app)
   const mustChangePassword = Boolean(user?.mustChangePassword);
   useEffect(() => {
@@ -110,6 +118,17 @@ export const AppShell: React.FC = () => {
           onSuccess={() => {
             window.dispatchEvent(new Event(APARTMENTS_CHANGED));
             navigate('/apartments');
+          }}
+          onEdit={openEdit}
+        />
+      )}
+      {editing && (
+        <ApartmentModal
+          initialData={editing.apartment}
+          notice={editing.notice}
+          onClose={() => {
+            setEditing(null);
+            window.dispatchEvent(new Event(APARTMENTS_CHANGED)); // Đóng không lưu: căn đã tạo vẫn hiện trong Bảng hàng
           }}
         />
       )}

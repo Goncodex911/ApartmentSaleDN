@@ -14,6 +14,7 @@ const REASON_LABEL: Record<ReportReason, string> = {
   PRICE_CHANGED: 'Chủ tăng giá',
   UNREACHABLE: 'Không liên lạc được chủ',
   WRONG_PHOTOS: 'Ảnh không đúng',
+  MISSING_INFO: 'Đề xuất bổ sung thông tin',
 };
 
 // "Đã cho thuê (2), Chủ tăng giá (1)" — xếp lý do nhiều người báo nhất lên đầu
@@ -54,7 +55,10 @@ type FlaggableApartment = Pick<IApartment, 'title' | 'status' | 'price' | 'price
  * Trả về nhãn mới và `firstFlag` (vừa đủ ngưỡng lần đầu → nơi gọi báo Quản lý).
  */
 export async function refreshVerification(apartment: FlaggableApartment) {
-  const open = await ListingReport.find({ apartmentId: apartment._id, status: 'OPEN', reporterId: { $ne: apartment.managerId } }).select('reason').lean();
+  // Story 21.7: đề xuất bổ sung không phải báo tin sai → không tính vào ngưỡng "Chờ xác minh"
+  const open = await ListingReport.find({ apartmentId: apartment._id, status: 'OPEN', reason: { $ne: 'MISSING_INFO' }, reporterId: { $ne: apartment.managerId } })
+    .select('reason')
+    .lean();
   const flagged = open.length >= FLAG_THRESHOLD;
   const verification = flagged ? { flaggedAt: apartment.verification?.flaggedAt ?? new Date(), reasons: summarize(open.map((report) => report.reason)) } : undefined;
   await Apartment.updateOne({ _id: apartment._id }, verification ? { $set: { verification } } : { $unset: { verification: 1 } });

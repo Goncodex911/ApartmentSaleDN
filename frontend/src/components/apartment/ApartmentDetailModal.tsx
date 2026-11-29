@@ -9,9 +9,9 @@ import { ListingHealthSection } from './ListingHealthSection.js';
 import { LeaseSection } from './LeaseSection.js';
 import { DetailActionBar } from './DetailActionBar.js';
 import { Lang, getShareLang, setShareLang } from '../../utils/shareLang.js';
-import { X, MapPin, Maximize2 } from 'lucide-react';
+import { X, MapPin, Maximize2, AlertTriangle } from 'lucide-react';
 import { Button } from '../ui/Button.js';
-import { marketLabels, roomParts, usdText, zoneText } from '../../utils/apartmentLabels.js';
+import { marketLabels, missingText, roomParts, usdText, zoneText } from '../../utils/apartmentLabels.js';
 import { amenityLabels } from '../../utils/amenities.js';
 
 interface ApartmentDetailModalProps {
@@ -26,6 +26,7 @@ interface ApartmentDetailModalProps {
 
 // Story 12.4: trình xem ảnh toàn màn hình tải riêng khi chạm ảnh lần đầu
 const MediaLightbox = lazy(() => import('../media/MediaLightbox.js'));
+const SuggestMissingInfoSheet = lazy(() => import('./SuggestMissingInfoSheet.js').then((m) => ({ default: m.SuggestMissingInfoSheet }))); // Story 21.7
 
 const FURNISHING_LABEL = { FULL: 'Full đồ', BASIC: 'Đồ cơ bản', EMPTY: 'Nhà trống' } as const;
 
@@ -47,6 +48,7 @@ export const ApartmentDetailModal: React.FC<ApartmentDetailModalProps> = ({
   const [activeImage, setActiveImage] = useState(apartment ? splitMedia(apartment).images[0] || '' : '');
   const [shareLang, setShareLangState] = useState<Lang>(getShareLang); // Story 7.3: nhớ lựa chọn cho lần sau
   const [lightboxAt, setLightboxAt] = useState<number | null>(null); // Story 12.4: ảnh đang mở toàn màn hình
+  const [suggest, setSuggest] = useState<'open' | 'sent' | null>(null); // Story 21.7: CTV đề xuất bổ sung
   if (!apartment) return null;
 
   const { attributes, fees, location, ownerContact } = apartment;
@@ -167,6 +169,26 @@ export const ApartmentDetailModal: React.FC<ApartmentDetailModalProps> = ({
             {/* Story 13.6: Chờ xác minh + Báo lỗi tin + báo lỗi đang mở (Quản lý) */}
             <ListingHealthSection apartment={apartment} isManager={!isCtv} canResolve={canManage} onChanged={() => onStatusUpdated?.(apartment.status)} />
 
+            {/* Story 21.4: thông tin quan trọng còn thiếu — Quản lý bổ sung ngay; CTV đề xuất (Story 21.7) */}
+            {apartment.missingFields?.length ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200">
+                <p className="flex items-center gap-1.5 text-sm font-medium text-amber-900">
+                  <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden /> Còn thiếu: {missingText(apartment.missingFields)}
+                </p>
+                {onEdit ? (
+                  <button type="button" onClick={() => onEdit(apartment)} className="shrink-0 min-h-[44px] px-3 rounded-lg text-sm font-semibold text-amber-900 underline underline-offset-2">
+                    Bổ sung ngay
+                  </button>
+                ) : suggest === 'sent' ? (
+                  <span className="shrink-0 text-sm font-medium text-emerald-800">Đã gửi đề xuất</span>
+                ) : (
+                  <button type="button" onClick={() => setSuggest('open')} className="shrink-0 min-h-[44px] px-3 rounded-lg text-sm font-semibold text-amber-900 underline underline-offset-2">
+                    Đề xuất bổ sung
+                  </button>
+                )}
+              </div>
+            ) : null}
+
             {apartment.needsReview && (
               <p className="px-3 py-2 rounded-xl bg-amber-50 text-sm text-amber-800">
                 Cần kiểm tra: {apartment.reviewReason || 'AI chưa chắc chắn thông tin của tin này'}. Bấm Sửa rồi Lưu để xác nhận.
@@ -240,6 +262,11 @@ export const ApartmentDetailModal: React.FC<ApartmentDetailModalProps> = ({
           onShareLangChange={(lang) => { setShareLang(lang); setShareLangState(lang); }}
         />
         {/* Đặt trong khung có stopPropagation: click trong portal vẫn lan theo cây React → không đóng chi tiết căn */}
+        {suggest === 'open' && (
+          <Suspense fallback={null}>
+            <SuggestMissingInfoSheet apartment={apartment} onSent={() => setSuggest('sent')} onClose={() => setSuggest(null)} />
+          </Suspense>
+        )}
         {lightboxAt !== null && (
           <Suspense fallback={null}>
             <MediaLightbox items={[...photos, ...videos]} startIndex={lightboxAt} title={apartment.title} onClose={() => setLightboxAt(null)} />

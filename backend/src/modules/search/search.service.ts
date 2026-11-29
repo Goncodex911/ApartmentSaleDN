@@ -10,6 +10,7 @@ export interface ISearchOptions {
   district?: string;
   minPrice?: number;
   maxPrice?: number;
+  missingInfo?: boolean; // Story 21.4: chỉ căn còn thiếu thông tin quan trọng
   minArea?: number; // Story 20.7: diện tích m², nửa mở [min, max)
   maxArea?: number;
   status?: string;

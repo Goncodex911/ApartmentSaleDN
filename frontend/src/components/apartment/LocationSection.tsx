@@ -1,8 +1,9 @@
 import React, { lazy, Suspense, useState } from 'react';
-import { Check, Crosshair, Link2, MapPin } from 'lucide-react';
-import { Apartment } from '../../api/apartmentApi.js';
+import { Check, Crosshair, Link2 } from 'lucide-react';
+import { Apartment, GeoPlace } from '../../api/apartmentApi.js';
 import { OTHER_DISTRICTS, OTHER_ZONE, ZONES, Zone } from '../../utils/danang.js';
 import { Field, FormSection, ToggleChip, inputClass, textOr } from './formFields.js';
+import { AddressSearchField } from './AddressSearchField.js';
 
 const LocationPicker = lazy(() => import('./LocationPicker.js').then((m) => ({ default: m.LocationPicker }))); // Leaflet chỉ tải khi mở
 
@@ -46,53 +47,39 @@ export const fromLocationForm = (form: LocationFormValues, empty: null | undefin
   city,
 });
 
-type InputMode = 'DIRECT' | 'MAP_LINK';
-const MODES = [
-  { value: 'DIRECT', label: 'Nhập địa chỉ', Icon: MapPin },
-  { value: 'MAP_LINK', label: 'Dán link Maps', Icon: Link2 },
-] as const;
-
 // Nhóm "Vị trí": khách chỉ thấy tên đường + khu vực; số nhà & link map chỉ nội bộ
-// Story 13.8: 2 chế độ nhập — đổi chế độ chỉ ẩn/hiện ô link, không xóa dữ liệu đã gõ (link cũ vẫn giữ khi sửa căn)
-export const LocationSection: React.FC<{ value: LocationFormValues; onChange: (next: LocationFormValues) => void; saved?: Apartment['location'] }> = ({ value, onChange, saved }) => {
+// Story 21.2: tìm địa chỉ làm mặc định; link Google Maps thu gọn thành tùy chọn phụ
+export const LocationSection: React.FC<{ value: LocationFormValues; onChange: (next: LocationFormValues) => void; saved?: Apartment['location']; missing?: boolean }> = ({ value, onChange, saved, missing = false }) => {
   const set = (patch: Partial<LocationFormValues>) => onChange({ ...value, ...patch });
-  const [mode, setMode] = useState<InputMode>(() => (value.mapUrl ? 'MAP_LINK' : 'DIRECT'));
+  const [showLink, setShowLink] = useState(() => Boolean(value.mapUrl));
   const [picking, setPicking] = useState(false);
+  const [pickerStart, setPickerStart] = useState<[number, number]>(); // Story 21.1: mở bản đồ lớn tại điểm gợi ý vừa chọn
   // Story 15.7: độ chính xác hiện có (căn cũ chưa có trường → có link Maps coi là chính xác)
   const exact = Boolean(value.pinned) || saved?.geoPrecision === 'EXACT' || (!saved?.geoPrecision && Boolean(saved?.mapUrl));
 
+  // Story 21.1: chọn gợi ý → chỉ điền ô đang trống (không ghi đè ô người dùng đã gõ)
+  const fillFromPlace = (place: GeoPlace, query: string) => {
+    const patch: Partial<LocationFormValues> = {};
+    if (!value.street.trim() && place.street) patch.street = place.street;
+    if (!value.ward.trim() && place.ward) patch.ward = place.ward;
+    if (!value.zone && place.zone && (ZONES as readonly string[]).includes(place.zone)) patch.zone = place.zone as Zone;
+    if (place.source === 'GOOGLE_LINK') {
+      patch.mapUrl = query;
+      setShowLink(true);
+    }
+    set(patch);
+  };
+
   return (
     <FormSection title="Vị trí">
-      <div role="radiogroup" aria-label="Cách nhập vị trí" className="grid grid-cols-2 p-0.5 rounded-xl bg-slate-100">
-        {MODES.map(({ value: option, label, Icon }) => (
-          <button
-            key={option}
-            type="button"
-            role="radio"
-            aria-checked={mode === option}
-            onClick={() => setMode(option)}
-            className={`h-11 inline-flex items-center justify-center gap-1.5 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
-              mode === option ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Icon className="w-4 h-4" aria-hidden />
-            {label}
-          </button>
-        ))}
-      </div>
-      {mode === 'MAP_LINK' && (
-        <Field label="Link Google Maps (nội bộ)">
-          <input
-            type="url"
-            inputMode="url"
-            value={value.mapUrl}
-            onChange={(e) => set({ mapUrl: e.target.value })}
-            placeholder="https://maps.app.goo.gl/..."
-            autoComplete="off"
-            className={inputClass}
-          />
-        </Field>
-      )}
+      <AddressSearchField
+        onPick={fillFromPlace}
+        onConfirm={(pinned) => set({ pinned })}
+        onAdjust={(start) => {
+          setPickerStart(start);
+          setPicking(true);
+        }}
+      />
       <div className="space-y-1">
         <span className="text-sm font-medium text-slate-700">
           Khu vực<span className="text-rose-600"> *</span>
@@ -113,7 +100,7 @@ export const LocationSection: React.FC<{ value: LocationFormValues; onChange: (n
           </select>
         </Field>
       )}
-      <Field label="Tên đường" required>
+      <Field label="Tên đường" required missing={missing}>
         <input value={value.street} onChange={(e) => set({ street: e.target.value })} placeholder="Hoàng Kế Viêm" className={inputClass} />
       </Field>
       <div className="grid grid-cols-2 gap-3 items-end">
@@ -140,15 +127,39 @@ export const LocationSection: React.FC<{ value: LocationFormValues; onChange: (n
           {value.pinned ? 'Đã đặt vị trí chính xác' : exact ? 'Đã có vị trí chính xác' : 'Chưa có vị trí chính xác — nên đặt để bản đồ hiện đúng'}
         </span>
       </div>
+      {showLink ? (
+        <Field label="Link Google Maps (nội bộ)">
+          <input
+            type="url"
+            inputMode="url"
+            value={value.mapUrl}
+            onChange={(e) => set({ mapUrl: e.target.value })}
+            placeholder="https://maps.app.goo.gl/..."
+            autoComplete="off"
+            className={inputClass}
+          />
+        </Field>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setShowLink(true)}
+          className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700 hover:text-indigo-800 cursor-pointer"
+        >
+          <Link2 className="w-4 h-4" aria-hidden />
+          Có sẵn link Google Maps?
+        </button>
+      )}
       <p className="-mt-1 text-xs text-slate-600">
-        {mode === 'DIRECT' && 'Không cần link: chi tiết căn tự mở Google Maps theo địa chỉ. '}
         Trang gửi khách hiện địa chỉ đầy đủ và vị trí trên bản đồ. Link Google Maps chỉ Quản lý, CTV xem được.
       </p>
       {picking && (
         <Suspense fallback={null}>
           <LocationPicker
-            initial={value.pinned || saved?.coordinates}
-            onClose={() => setPicking(false)}
+            initial={pickerStart || value.pinned || saved?.coordinates}
+            onClose={() => {
+              setPicking(false);
+              setPickerStart(undefined);
+            }}
             onConfirm={(pinned, info) => {
               const patch: Partial<LocationFormValues> = { pinned };
               if (!value.street.trim() && info?.street) patch.street = info.street;
@@ -157,10 +168,11 @@ export const LocationSection: React.FC<{ value: LocationFormValues; onChange: (n
               // Story 20.4: định vị bằng link Google Maps dán trên bản đồ → lưu link cho nút Chỉ đường
               if (info?.mapUrl) {
                 patch.mapUrl = info.mapUrl;
-                setMode('MAP_LINK');
+                setShowLink(true);
               }
               set(patch);
               setPicking(false);
+              setPickerStart(undefined);
             }}
           />
         </Suspense>

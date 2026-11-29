@@ -7,7 +7,8 @@ import { asyncHandler } from '../../utils/async-handler.js';
 import { PROPERTY_TYPES, ZONES } from '../apartments/listing-taxonomy.js';
 import { NEW_AMENITY_KEYS } from './slang.dictionary.js';
 import { POIS } from './landmarks.data.js';
-import { searchPlaces } from './geo-search.service.js';
+import { searchPlaces, suggestPlaces } from './geo-search.service.js';
+import { countMissing } from '../apartments/missing-info.js';
 
 // Ép kiểu tham số query: qs có thể tạo object/mảng (?x[$ne]=1) → chỉ nhận chuỗi
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
@@ -83,6 +84,7 @@ const parseSearchOptions = (req: AuthRequest): ISearchOptions => {
     landmark: text(query.landmark),
     bbox: parseBbox(query.bbox),
     needsLocation: bool(query.needsLocation),
+    missingInfo: bool(query.missingInfo),
     priceRange: text(query.priceRange),
     roomType: text(query.roomType),
     elevator: bool(query.elevator),
@@ -123,6 +125,18 @@ export class SearchController {
   });
 
   static searchNatural = asyncHandler(runNaturalSearch);
+
+  /** GET /api/v1/apartments/search/geo/suggest?q= — gợi ý địa chỉ khi gõ trong form (Story 21.1) */
+  static geoSuggest = asyncHandler(async (req, res) => {
+    const query = text(req.query.q)?.trim() ?? '';
+    if (query.length < 3 || query.length > 120) throw { status: 400, message: 'Nhập từ 3 đến 120 ký tự để gợi ý địa chỉ' };
+    res.status(200).json({ success: true, data: await suggestPlaces(query) });
+  });
+
+  /** GET /api/v1/apartments/search/missing-count — số căn còn thiếu thông tin theo quyền xem (Story 21.4) */
+  static missingCount = asyncHandler(async (req: AuthRequest, res) => {
+    res.status(200).json({ success: true, data: await countMissing(req.user?.role) });
+  });
 
   /** GET /api/v1/apartments/search/geo?q= — tìm địa chỉ / dán link Google Maps trên bản đồ đặt vị trí (Story 20.4) */
   static geo = asyncHandler(async (req, res) => {

@@ -17,6 +17,7 @@ interface ApartmentRoomFieldsProps {
   onAreaChange: (next: string) => void;
   furnishing: Furnishing | '';
   onFurnishingChange: (next: Furnishing) => void;
+  typeMissing?: boolean;
 }
 
 /** Nhóm thông tin loại căn, số phòng, diện tích và nội thất trong form căn hộ. */
@@ -31,9 +32,10 @@ export const ApartmentRoomFields: React.FC<ApartmentRoomFieldsProps> = ({
   onAreaChange,
   furnishing,
   onFurnishingChange,
+  typeMissing = false,
 }) => (
   <FormSection title="Căn hộ">
-    <Field label="Loại căn" required>
+    <Field label="Loại căn" required missing={typeMissing}>
       <select
         value={propertyType}
         onChange={(e) => onPropertyTypeChange(e.target.value as PropertyType)}

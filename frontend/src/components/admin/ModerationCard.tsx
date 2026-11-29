@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { ModerationItem, ResolveAction, reasonLabel } from '../../api/reportApi.js';
+import { ModerationItem, ResolveAction, Suggestion, reasonLabel } from '../../api/reportApi.js';
+import { PropertyType, propertyTypeLabel } from '../../utils/danang.js';
 import { STATUS_STYLE } from '../../utils/statusStyle.js';
 import { formatVnd } from '../../utils/format.js';
 import { thumbSizeUrl } from '../../utils/cloudinaryImage.js';
@@ -13,6 +14,35 @@ import { fieldClass } from '../ui/Input.js';
  * xử lý 1 chạm: Đã thuê · Cập nhật giá · Tin vẫn đúng (tùy chọn đánh dấu báo sai → trừ điểm người báo).
  */
 const MIN_REASONABLE_PRICE = 500_000; // Giá thuê / tháng thấp hơn mức này gần như chắc là gõ thiếu số 0
+
+/** Story 21.7: đề xuất bổ sung của CTV — "hiện tại → đề xuất" từng trường, áp dụng 1 chạm. */
+const SuggestionDiff: React.FC<{ item: ModerationItem; suggestion: Suggestion; busy: boolean; onApply: () => void }> = ({ item, suggestion: s, busy, onApply }) => {
+  const rows = [
+    s.street && ['Tên đường', item.location?.street || '—', s.street],
+    s.zone && ['Khu vực', item.location?.zone || '—', s.zone],
+    s.ward && ['Phường', '—', s.ward],
+    s.coordinates && ['Vị trí', '—', 'Đã ghim trên bản đồ'],
+    s.propertyType && ['Loại căn', propertyTypeLabel(item.attributes?.propertyType as PropertyType) || '—', propertyTypeLabel(s.propertyType as PropertyType) || s.propertyType],
+    s.bedrooms !== undefined && ['Phòng ngủ', item.attributes?.bedrooms ?? '—', s.bedrooms === 0 ? 'Studio' : s.bedrooms],
+    s.price && ['Giá', item.price ? formatVnd(item.price) : '—', formatVnd(s.price)],
+    s.priceUsd && ['Giá USD', item.priceUsd ? `$${item.priceUsd}` : '—', `$${s.priceUsd}`],
+  ].filter(Boolean) as [string, React.ReactNode, React.ReactNode][];
+  return (
+    <div className="mt-1.5 p-2 rounded-xl bg-slate-50 space-y-2">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+        {rows.map(([label, current, next]) => (
+          <React.Fragment key={label}>
+            <dt className="text-slate-600">{label}</dt>
+            <dd className="text-slate-900">
+              <span className="text-slate-500 line-through decoration-slate-400">{current}</span> → <span className="font-semibold">{next}</span>
+            </dd>
+          </React.Fragment>
+        ))}
+      </dl>
+      <Button size="sm" loading={busy} onClick={onApply} className="w-full">Áp dụng đề xuất</Button>
+    </div>
+  );
+};
 
 export const ModerationCard: React.FC<{ item: ModerationItem; onResolve: (action: ResolveAction) => Promise<void> }> = ({ item, onResolve }) => {
   const suggestedPrice = Math.max(0, ...item.reports.map((report) => report.newPrice ?? 0));
@@ -64,6 +94,7 @@ export const ModerationCard: React.FC<{ item: ModerationItem; onResolve: (action
               {report.newPrice ? ` · giá mới ${formatVnd(report.newPrice)}` : ''}
               {report.note ? ` · "${report.note}"` : ''}
             </span>
+            {report.suggestion && <SuggestionDiff item={item} suggestion={report.suggestion} busy={busy} onApply={() => run({ action: 'APPLY_SUGGESTION', reportId: report._id })} />}
           </li>
         ))}
       </ul>

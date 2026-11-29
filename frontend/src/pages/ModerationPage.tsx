@@ -12,6 +12,7 @@ const RESULT_TEXT: Record<ResolveAction['action'], string> = {
   MARK_RENTED: 'Đã chuyển sang Đã thuê',
   UPDATE_PRICE: 'Đã cập nhật giá',
   DISMISS: 'Đã gỡ cờ, tin vẫn hiển thị bình thường',
+  APPLY_SUGGESTION: 'Đã áp dụng đề xuất bổ sung',
 };
 
 /** Kiểm duyệt báo lỗi tin (Story 13.6 — Admin + Quản lý): căn bị CTV báo lỗi, xử lý 1 chạm để làm sạch Bảng hàng. */
@@ -35,7 +36,9 @@ export const ModerationPage: React.FC = () => {
       const result = await reportApi.resolve(item._id, action);
       const trust = result.trustDelta ? ` · ${result.trustDelta > 0 ? '+' : ''}${result.trustDelta} điểm tín nhiệm cho ${result.reporters} người báo` : '';
       setMessage({ tone: 'ok', text: `${RESULT_TEXT[action.action]}: ${item.title}${trust}` });
-      setItems((list) => list?.filter((current) => current._id !== item._id) ?? null);
+      // Áp dụng 1 đề xuất chỉ đóng đề xuất đó → tải lại để thấy báo cáo còn lại của căn; hành động khác đóng cả căn
+      if (action.action === 'APPLY_SUGGESTION') load();
+      else setItems((list) => list?.filter((current) => current._id !== item._id) ?? null);
     } catch (err: any) {
       setMessage({ tone: 'error', text: err.response?.data?.message || 'Không xử lý được, vui lòng thử lại' });
     }

@@ -18,6 +18,7 @@ export const updateSettingsSchema = z.object({
       deletesPer10Min: z.number().int().min(2, 'Tối thiểu 2').max(50, 'Tối đa 50'),
     })
     .optional(),
+  missingInfoDigest: z.boolean().optional(), // Story 21.6
 });
 
 export const DEFAULT_ALERT_THRESHOLDS = { ownerContactPerHour: 30, deletesPer10Min: 5 };
@@ -77,6 +78,7 @@ export class SystemConfigService {
       hotline: config.hotline || '',
       zaloOaUrl: config.zaloOaUrl || '',
       alertThresholds: { ...DEFAULT_ALERT_THRESHOLDS, ...config.alertThresholds },
+      missingInfoDigest: config.missingInfoDigest !== false, // Bản ghi cũ chưa có trường → bật
       telegramSources: config.telegramSources.map((source) => ({ ...source, weeklyCount: weekly.get(source.chatId) ?? 0 })),
       // Chưa thêm nhóm nào trên web → bot đang dùng danh sách trong biến môi trường (chỉ hiện số lượng, không lộ cấu hình)
       envFallbackCount: config.telegramSources.length ? 0 : envFallback.length,

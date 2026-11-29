@@ -22,6 +22,7 @@ interface MergeResultCardProps {
   };
   onView: (apartmentId: string) => void;
   onChanged: () => void;
+  onEdit: (apartmentId: string, fromAi: boolean) => Promise<void>; // Story 21.3
 }
 
 const buttonBase = 'min-h-[44px] px-3 inline-flex items-center justify-center gap-1.5 rounded-xl text-sm font-semibold disabled:opacity-60 transition-colors duration-100';
@@ -31,7 +32,7 @@ const buttonBase = 'min-h-[44px] px-3 inline-flex items-center justify-center ga
  * - Đã gộp: Xem căn · Không phải căn này — tạo căn mới.
  * - Có thể trùng (Story 20.1): Giữ là căn riêng · Gộp vào căn này.
  */
-export const MergeResultCard: React.FC<MergeResultCardProps> = ({ result, onView, onChanged }) => {
+export const MergeResultCard: React.FC<MergeResultCardProps> = ({ result, onView, onChanged, onEdit }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
@@ -57,7 +58,13 @@ export const MergeResultCard: React.FC<MergeResultCardProps> = ({ result, onView
   const split = () =>
     window.confirm('Tách tin vừa dán thành căn mới riêng? AI sẽ đọc lại tin gốc để tạo căn.') &&
     run('split', () => ingestionApi.split(result.masterApartmentId!, result.subListingId!), 'Đã tách thành căn mới.');
-  const keep = () => run('keep', () => ingestionApi.keepSeparate(result.apartmentId!), 'Đã giữ là căn riêng.');
+  // Story 21.3: giữ riêng xong → mở form sửa căn vừa tạo để thêm ảnh
+  const keep = () =>
+    run('keep', async () => {
+      await ingestionApi.keepSeparate(result.apartmentId!);
+      await onEdit(result.apartmentId!, true);
+    }, 'Đã giữ là căn riêng.');
+  const edit = () => run('edit', () => onEdit(candidate._id, false), '');
   const mergeInto = () =>
     window.confirm(`Gộp căn vừa tạo vào "${candidate.title}"? Căn vừa tạo sẽ chuyển vào Thùng rác.`) &&
     run('merge', () => ingestionApi.mergeInto(result.apartmentId!, candidate._id), 'Đã gộp vào căn có sẵn.');
@@ -85,8 +92,9 @@ export const MergeResultCard: React.FC<MergeResultCardProps> = ({ result, onView
         <div className="grid grid-cols-2 gap-2">
           {merged ? (
             <>
-              <button type="button" onClick={() => onView(candidate._id)} className={`${buttonBase} border border-slate-300 text-slate-800 active:bg-slate-100`}>
-                Xem căn
+              <button type="button" onClick={edit} disabled={Boolean(busy)} className={`${buttonBase} border border-slate-300 text-slate-800 active:bg-slate-100`}>
+                {busy === 'edit' && <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+                Thêm ảnh / sửa
               </button>
               <button type="button" onClick={split} disabled={Boolean(busy)} className={`${buttonBase} bg-slate-900 text-white active:bg-slate-700`}>
                 {busy === 'split' && <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden />}

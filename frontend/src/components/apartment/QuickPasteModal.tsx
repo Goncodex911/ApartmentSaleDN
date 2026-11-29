@@ -7,6 +7,7 @@ import { MergeResultCard } from './MergeResultCard.js';
 interface QuickPasteModalProps {
   onClose: () => void;
   onSuccess: () => void;
+  onEdit: (apartmentId: string, fromAi: boolean) => Promise<void>; // Story 21.3: mở form sửa căn
 }
 
 const RESULT_STYLE = {
@@ -20,7 +21,7 @@ const RESULT_STYLE = {
  * chữ 16px (iPhone không tự phóng to), nút Phân tích ghim đáy; máy tính là hộp giữa màn hình.
  * Trang cha chỉ render khi đang mở → mỗi lần mở là form mới.
  */
-export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({ onClose, onSuccess }) => {
+export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({ onClose, onSuccess, onEdit }) => {
   const [rawText, setRawText] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any | null>(null);
@@ -40,6 +41,9 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({ onClose, onSuc
       const res = await ingestionApi.quickPaste({ rawText, sourceName: 'Nhập nhanh Portal' });
       setResult(res.data);
       if (res.data?.isRentalListing) onSuccess();
+      // Story 21.3: căn mới chắc chắn (không "có thể trùng") → vào thẳng form sửa để thêm ảnh
+      const created = res.data?.isRentalListing && !res.data.isDuplicate && !res.data.possibleDuplicateOf;
+      if (created) await onEdit(String(res.data.apartmentId), true).catch(() => setError('Đã lưu căn nhưng không mở được form sửa — tìm căn trong Bảng hàng'));
     } catch (err: any) {
       setError(err.response?.data?.message || 'Có lỗi xảy ra khi phân tích tin');
     } finally {
@@ -101,7 +105,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({ onClose, onSuc
               </div>
             </div>
           )}
-          {result?.isRentalListing && <MergeResultCard result={result} onView={viewApartment} onChanged={onSuccess} />}
+          {result?.isRentalListing && <MergeResultCard result={result} onView={viewApartment} onChanged={onSuccess} onEdit={onEdit} />}
           <label className="flex-1 flex flex-col gap-1.5 min-h-[40vh] sm:min-h-0">
             <span className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-700">Nội dung tin</span>

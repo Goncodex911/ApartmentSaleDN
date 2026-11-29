@@ -87,6 +87,10 @@ export const NotificationBell: React.FC<{ user: User }> = ({ user }) => {
       navigate('/admin/health'); // Story 16.8a
     } else if (item.type === 'TELEGRAM_DISCONNECTED') {
       navigate('/telegram-scraper'); // Story 19.2: trang mở được cho cả Quản lý lẫn Admin (không vào /admin/health)
+    } else if (item.type === 'MISSING_INFO_SUGGESTED') {
+      navigate('/moderation'); // Story 21.7: duyệt đề xuất bổ sung của CTV
+    } else if (item.type === 'MISSING_INFO_DIGEST') {
+      navigate('/apartments', { state: { missingInfo: true } }); // Story 21.6: Bảng hàng lọc sẵn căn thiếu thông tin
     } else if (item.type === 'ANNOUNCEMENT') {
       navigate('/apartments'); // Story 16.9: nội dung đầy đủ ở dải ghim đầu Bảng hàng
     } else if (item.type === 'SESSION_REVOKED') {

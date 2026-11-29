@@ -20,6 +20,7 @@ import { TourControls } from '../components/tour/TourControls.js';
 import { Button } from '../components/ui/Button.js';
 import { formatVnd } from '../utils/format.js';
 import { AnnouncementBanner } from '../components/layout/AnnouncementBanner.js';
+import { MissingInfoBanner } from '../components/apartment/MissingInfoBanner.js';
 
 // Story 11.2: bản đồ + Leaflet chỉ tải khi bấm "Bản đồ" lần đầu
 const MapPanel = lazy(() => import('../components/map/MapPanel.js'));
@@ -96,6 +97,13 @@ export const ApartmentsPage: React.FC = () => {
     navigate(location.pathname, { replace: true, state: null }); // Xoá state & ?id để quay lại / tải lại không mở lần nữa
     openById(openApartmentId);
   }, [openApartmentId]); // Chỉ chạy khi có mã căn mới
+  // Story 21.6: bấm thông báo "Còn N căn thiếu thông tin" → bật sẵn bộ lọc
+  const fromDigest = Boolean((location.state as { missingInfo?: boolean } | null)?.missingInfo);
+  useEffect(() => {
+    if (!fromDigest) return;
+    navigate(location.pathname, { replace: true, state: null });
+    applyFilters({ ...filters, missingInfo: true });
+  }, [fromDigest]);
 
   const isManager = currentUser?.role === 'MANAGER' || currentUser?.role === 'ADMIN';
   const gridClass = view === 'cards' ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3' : 'grid grid-cols-1 gap-2 lg:grid-cols-2';
@@ -124,6 +132,7 @@ export const ApartmentsPage: React.FC = () => {
       {/* --map-extra: hàng chip lọc chiếm thêm 44px → bản đồ thấp lại tương ứng (index.css .h-map) */}
       <main className="max-w-5xl mx-auto px-4 pt-4 pb-app space-y-3" style={{ '--map-extra': query || chips.length ? '44px' : '0px' } as React.CSSProperties}>
         <AnnouncementBanner /> {/* Story 16.9: thông báo chung từ Admin */}
+        <MissingInfoBanner active={filters.missingInfo} onToggle={(on) => applyFilters({ ...filters, missingInfo: on })} refreshKey={pagination.total} />{/* Story 21.4 */}
         <ListingsHeader
           total={view === 'map' ? mapTotal : pagination.total}
           view={view}

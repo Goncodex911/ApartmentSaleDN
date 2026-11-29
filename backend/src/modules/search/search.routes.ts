@@ -25,6 +25,12 @@ searchRoutes.get('/pins/natural', authMiddleware, naturalLimiter, SearchControll
 // Gọi Nominatim công cộng (1 req/s cho cả máy chủ) → giới hạn 20 lần / phút / tài khoản
 const geoLimiter = rateLimit({ windowMs: 60_000, max: 20, message: 'Bạn tìm địa chỉ quá nhanh, vui lòng chờ một chút', key: (req) => (req as AuthRequest).user!.id });
 searchRoutes.get('/geo', authMiddleware, geoLimiter, SearchController.geo);
+// Story 21.1: gợi ý khi gõ (Photon) — client chờ ngừng gõ 350ms rồi mới gọi; 60 lần / phút / tài khoản
+const suggestLimiter = rateLimit({ windowMs: 60_000, max: 60, message: 'Bạn gõ tìm địa chỉ quá nhanh, vui lòng chờ một chút', key: (req) => (req as AuthRequest).user!.id });
+searchRoutes.get('/geo/suggest', authMiddleware, suggestLimiter, SearchController.geoSuggest);
+
+// GET /api/v1/apartments/search/missing-count - Số căn còn thiếu thông tin (Story 21.4)
+searchRoutes.get('/missing-count', authMiddleware, SearchController.missingCount);
 
 // GET /api/v1/apartments/search - Tìm kiếm mờ, tiếng lóng, bán kính GPS & Faceted
 searchRoutes.get('/', authMiddleware, SearchController.search);

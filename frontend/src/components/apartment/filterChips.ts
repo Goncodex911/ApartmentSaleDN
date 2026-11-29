@@ -20,6 +20,7 @@ export function activeChips(f: ApartmentFilterValues): FilterChip[] {
   f.propertyTypes.forEach((type) =>
     chips.push({ key: `type-${type}`, label: propertyTypeLabel(type as PropertyType) || type, clear: { propertyTypes: f.propertyTypes.filter((t) => t !== type) } })
   );
+  if (f.missingInfo) chips.push({ key: 'missing-info', label: 'Thiếu thông tin', clear: { missingInfo: false } });
   if (f.needsLocation) chips.push({ key: 'needs-location', label: NEEDS_LOCATION_LABEL, clear: { needsLocation: false } });
   if (f.landmark) chips.push({ key: 'lm', label: `${f.landmarkName || 'Điểm mốc'} · ${f.radiusKm} km`, clear: { landmark: '', landmarkName: '' } });
   AMENITY_KEYS.forEach((key) => {
