@@ -16,6 +16,9 @@ import { ChangePasswordSheet } from '../profile/ChangePasswordSheet.js';
 import { LiveToast } from './LiveToast.js';
 import { useRealtimeInventory } from '../../hooks/useRealtimeInventory.js';
 import { saveAdminMode } from '../admin/adminNav.js';
+import { ConfirmProvider } from './ConfirmProvider.js';
+import { Toaster } from '@/components/shadcn/sonner';
+import { TooltipProvider } from '@/components/shadcn/tooltip';
 
 // Story 19.11: hộp chỉ mở khi bấm (Hồ sơ, Nhập tin AI, Đăng tin) tải khi cần → bundle chính nhẹ hơn
 const ProfileModal = lazy(() => import('../profile/ProfileModal.js').then((m) => ({ default: m.ProfileModal })));
@@ -85,6 +88,10 @@ export const AppShell: React.FC = () => {
 
   return (
     <AppContext.Provider value={context}>
+      <TooltipProvider delayDuration={300}>
+      <ConfirmProvider>
+      {/* Story 22.2: thông báo nổi thay alert(); trên-giữa để không che menu đáy; nền sáng như app */}
+      <Toaster position="top-center" theme="light" richColors closeButton />
       <div className="min-h-screen bg-slate-50">
         <Navbar user={user} pendingCount={pendingCount} accountMenu={accountMenu} adminArea={adminArea} />
         <Outlet />
@@ -145,6 +152,8 @@ export const AppShell: React.FC = () => {
         />
       )}
       </Suspense>
+      </ConfirmProvider>
+      </TooltipProvider>
     </AppContext.Provider>
   );
 };

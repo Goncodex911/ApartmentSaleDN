@@ -21,6 +21,8 @@ import { Button } from '../components/ui/Button.js';
 import { formatVnd } from '../utils/format.js';
 import { AnnouncementBanner } from '../components/layout/AnnouncementBanner.js';
 import { MissingInfoBanner } from '../components/apartment/MissingInfoBanner.js';
+import { useConfirm } from '../components/layout/ConfirmProvider.js';
+import { toast } from 'sonner';
 
 // Story 11.2: bản đồ + Leaflet chỉ tải khi bấm "Bản đồ" lần đầu
 const MapPanel = lazy(() => import('../components/map/MapPanel.js'));
@@ -31,6 +33,7 @@ export const ApartmentsPage: React.FC = () => {
   const { user: currentUser, openQuickPaste, openSubmit } = useApp(); // AppShell: người dùng + hộp Nhập tin AI / Đăng tin dùng chung
   const [view, setView] = useState<ListingView>(readListingView);
   const [mapTotal, setMapTotal] = useState(0); // Story 19.7: chế độ Bản đồ đếm theo số ghim
+  const confirm = useConfirm(); // Story 22.2
   // Story 19.7: chế độ Bản đồ không tải danh sách (bản đồ tự tìm theo cùng điều kiện)
   const { apartments, liveTags, pagination, status, query, filters, aiSummary, search, applyFilters, setPage, reload, removeApartment } =
     useApartmentSearch(view !== 'map');
@@ -45,7 +48,7 @@ export const ApartmentsPage: React.FC = () => {
 
   const pickForTour = (id: string, label: string) => {
     tapFeedback();
-    if (!tour.toggle({ id, label })) alert('Tối đa 4 căn mỗi lộ trình');
+    if (!tour.toggle({ id, label })) toast.warning('Tối đa 4 căn mỗi lộ trình');
   };
   const tourAction = (pin: MapPin) => (
     <button
@@ -79,7 +82,7 @@ export const ApartmentsPage: React.FC = () => {
     apartmentApi
       .getApartmentById(id)
       .then((res) => setSelectedApartment(res.data))
-      .catch(() => alert('Không mở được căn hộ, vui lòng thử lại'));
+      .catch(() => toast.error('Không mở được căn hộ, vui lòng thử lại'));
   // Story 13.3: Quản lý mở thẻ → hiện ngay dữ liệu đang có, tải nền bản chi tiết (máy chủ ghi nhật ký xem SĐT chủ nhà)
   const openApartment = (apartment: Apartment) => {
     setSelectedApartment(apartment);
@@ -111,13 +114,14 @@ export const ApartmentsPage: React.FC = () => {
   const chips = activeChips(filters);
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Chuyển căn vào Thùng rác? Admin có thể khôi phục trong 30 ngày.')) return;
+    const ok = await confirm({ title: 'Chuyển căn vào Thùng rác?', description: 'Admin có thể khôi phục trong 30 ngày.', confirmText: 'Xóa căn', tone: 'danger' });
+    if (!ok) return;
     try {
       await apartmentApi.deleteApartment(id);
       removeApartment(id);
       setSelectedApartment(null);
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Không xóa được căn hộ');
+      toast.error(err.response?.data?.message || 'Không xóa được căn hộ');
     }
   };
 

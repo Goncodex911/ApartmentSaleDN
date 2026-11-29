@@ -5,6 +5,9 @@ import { Skeleton } from '../../ui/Skeleton.js';
 import { TelegramOtpLogin } from './TelegramOtpLogin.js';
 import { TelegramQrLogin } from './TelegramQrLogin.js';
 import { ui } from './telegramUi.js';
+import { useConfirm } from '../../layout/ConfirmProvider.js';
+import { Tabs, TabsList, TabsTrigger } from '@/components/shadcn/tabs';
+import { cn } from '@/lib/utils';
 
 interface Props {
   session: TelegramSessionStatus | null;
@@ -20,9 +23,11 @@ export const TelegramConnectCard: React.FC<Props> = ({ session, onConnected, onD
   const isTouch = isTouchDevice();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   const disconnect = async () => {
-    if (!window.confirm('Hủy kết nối tài khoản Telegram? Bộ đón tin mới cũng sẽ dừng.')) return;
+    const ok = await confirm({ title: 'Hủy kết nối Telegram?', description: 'Bộ đón tin mới cũng sẽ dừng.', confirmText: 'Hủy kết nối', tone: 'danger' });
+    if (!ok) return;
     setBusy(true);
     try {
       await telegramUserbotApi.disconnect();
@@ -94,10 +99,29 @@ const LoginTabs: React.FC<{ session: TelegramSessionStatus; isTouch: boolean; on
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600">Kết nối một lần để hệ thống đọc các nhóm BĐS bạn đang tham gia. Phiên đăng nhập được mã hóa trên máy chủ.</p>
-      <div role="tablist" aria-label="Cách kết nối" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">
-        <button type="button" role="tab" aria-selected={mode === 'QR'} onClick={() => setMode('QR')} className={ui.segment(mode === 'QR')}>Quét QR</button>
-        <button type="button" role="tab" aria-selected={mode === 'OTP'} onClick={() => setMode('OTP')} className={ui.segment(mode === 'OTP')}>Mã OTP</button>
-      </div>
+      {/* Story 22.3: dùng Tabs shadcn cho cách kết nối QR / OTP */}
+      <Tabs value={mode} onValueChange={(v) => setMode(v as 'QR' | 'OTP')}>
+        <TabsList aria-label="Cách kết nối" className="grid w-full h-auto grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">
+          <TabsTrigger
+            value="QR"
+            className={cn(
+              ui.segment(false),
+              'min-h-[44px] data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-sm'
+            )}
+          >
+            Quét QR
+          </TabsTrigger>
+          <TabsTrigger
+            value="OTP"
+            className={cn(
+              ui.segment(false),
+              'min-h-[44px] data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-sm'
+            )}
+          >
+            Mã OTP
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
       {mode === 'QR' ? (
         <TelegramQrLogin isTouch={isTouch} onConnected={onConnected} />
       ) : (

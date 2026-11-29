@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Apartment, apartmentApi } from '../../api/apartmentApi.js';
@@ -38,7 +39,7 @@ export const ListingHealthSection: React.FC<{ apartment: Apartment; isManager: b
       setVerification(undefined);
       onChanged();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Không xử lý được, vui lòng thử lại');
+      toast.error(err.response?.data?.message || 'Không xử lý được, vui lòng thử lại');
     } finally {
       setBusy(false);
     }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { Apartment, ApartmentPayload, MatchedApartment, apartmentApi } from '../../api/apartmentApi.js';
 import { X } from 'lucide-react';
 import { Button } from '../ui/Button.js';
@@ -116,7 +117,7 @@ export const ApartmentModal: React.FC<ApartmentModalProps> = ({ initialData, onC
         onSuccess?.(result.data);
         // Story 20.5: link Google Maps không đọc được → toạ độ chỉ ước lượng, Chỉ đường vẫn mở theo link
         if (result.warnings?.includes('MAP_URL_UNRESOLVED')) {
-          alert('Đã lưu căn, nhưng không đọc được vị trí từ link Google Maps. Hãy mở lại căn và ghim vị trí trên bản đồ để chính xác.');
+          toast.warning('Đã lưu căn, nhưng không đọc được vị trí từ link Google Maps', { description: 'Hãy mở lại căn và ghim vị trí trên bản đồ để chính xác.' });
         }
       }
       onClose();

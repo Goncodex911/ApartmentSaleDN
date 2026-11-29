@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { ModerationItem, ResolveAction, Suggestion, reasonLabel } from '../../api/reportApi.js';
 import { PropertyType, propertyTypeLabel } from '../../utils/danang.js';
+import { useConfirm } from '../layout/ConfirmProvider.js';
 import { STATUS_STYLE } from '../../utils/statusStyle.js';
 import { formatVnd } from '../../utils/format.js';
 import { thumbSizeUrl } from '../../utils/cloudinaryImage.js';
@@ -50,6 +51,7 @@ export const ModerationCard: React.FC<{ item: ModerationItem; onResolve: (action
   const [price, setPrice] = useState(suggestedPrice ? String(suggestedPrice) : '');
   const [wrongReport, setWrongReport] = useState(false);
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
   const reasonCounts = [...new Set(item.reports.map((report) => report.reason))].map((reason) => ({ reason, n: item.reports.filter((r) => r.reason === reason).length }));
 
   const run = async (action: ResolveAction) => {
@@ -104,12 +106,13 @@ export const ModerationCard: React.FC<{ item: ModerationItem; onResolve: (action
       ) : mode === 'price' ? (
         <form
           className="flex gap-2"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             const value = Number(price);
             if (!(value > 0)) return;
             // Story 19.10: gõ "6" thay vì "6000000" → hỏi lại trước khi lưu giá 6 đồng
-            if (value < MIN_REASONABLE_PRICE && !window.confirm(`Bạn nhập ${value.toLocaleString('vi-VN')}đ/tháng — có phải ${value.toLocaleString('vi-VN')} triệu? Bấm OK để vẫn lưu giá này.`)) return;
+            const tooLow = value < MIN_REASONABLE_PRICE;
+            if (tooLow && !(await confirm({ title: 'Giá có vẻ quá thấp', description: `Bạn nhập ${value.toLocaleString('vi-VN')}đ/tháng — có phải ${value.toLocaleString('vi-VN')} triệu?`, confirmText: 'Vẫn lưu giá này' }))) return;
             run({ action: 'UPDATE_PRICE', price: value });
           }}
         >

@@ -7,6 +7,8 @@ import { EmptyState } from '../components/ui/EmptyState.js';
 import { Button } from '../components/ui/Button.js';
 import { Skeleton } from '../components/ui/Skeleton.js';
 import { fieldClass } from '../components/ui/Input.js';
+import { Switch } from '@/components/shadcn/switch';
+import { cn } from '@/lib/utils';
 
 const POLICIES: { id: ReviewPolicy; title: string; description: string }[] = [
   { id: 'FLAG_ONLY', title: 'Đăng ngay, AI gắn cờ (mặc định)', description: 'Tin cào lên Bảng hàng ngay. Tin thiếu giá, SĐT, khu vực hoặc loại căn được gắn cờ "cần kiểm tra" cho Quản lý.' },
@@ -85,21 +87,23 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
         </DashboardSection>
 
-        {/* Story 21.6: tin tổng hợp hằng ngày cho Quản lý */}
+        {/* Story 22.3: dùng Switch shadcn, bọc label để chạm cả dòng ≥ 44px */}
         <DashboardSection title="Nhắc căn thiếu thông tin" note="Mỗi sáng gửi Quản lý 1 thông báo: số căn còn thiếu địa chỉ, loại căn hoặc giá.">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.missingInfoDigest}
-            disabled={!!saving}
-            onClick={() => save('digest', { missingInfoDigest: !settings.missingInfoDigest })}
-            className="w-full min-h-[44px] flex items-center justify-between gap-3 text-left cursor-pointer disabled:opacity-60"
+          <label
+            htmlFor="missing-info-digest"
+            className={cn(
+              'w-full min-h-[44px] flex items-center justify-between gap-3 text-left cursor-pointer',
+              saving && 'opacity-60 cursor-not-allowed'
+            )}
           >
             <span className="text-sm font-medium text-slate-800">Nhắc Quản lý căn thiếu thông tin mỗi ngày</span>
-            <span className={`relative shrink-0 w-11 h-6 rounded-full transition-colors duration-200 ${settings.missingInfoDigest ? 'bg-brand-accent' : 'bg-slate-300'}`} aria-hidden>
-              <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 motion-reduce:transition-none ${settings.missingInfoDigest ? 'translate-x-5' : ''}`} />
-            </span>
-          </button>
+            <Switch
+              id="missing-info-digest"
+              checked={settings.missingInfoDigest}
+              disabled={!!saving}
+              onCheckedChange={(checked) => save('digest', { missingInfoDigest: checked })}
+            />
+          </label>
         </DashboardSection>
 
         <DashboardSection title="Liên hệ công ty trên trang khách" note="Hiện ở chân trang xem phòng (/p/...). Để trống = không hiện.">

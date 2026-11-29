@@ -15,6 +15,7 @@ import { Button } from '../components/ui/Button.js';
 import { EmptyState } from '../components/ui/EmptyState.js';
 import { Skeleton } from '../components/ui/Skeleton.js';
 import { timeAgo } from '../utils/format.js';
+import { Tabs, TabsList, TabsTrigger } from '@/components/shadcn/tabs';
 
 type Range = '30d' | 'all';
 const LEAD_STAGES: [string, string][] = [['NEW', 'Khách mới'], ['CONSULTING', 'Đang tư vấn'], ['VIEWING', 'Đi xem'], ['DEPOSITED', 'Đã cọc'], ['LOST', 'Không chốt']];
@@ -103,14 +104,20 @@ export const AdminUserDetailPage: React.FC = () => {
             </DashboardSection>
 
             <DashboardSection title="Số liệu" note="Khách hàng chỉ hiện số lượng — không xem chi tiết khách của CTV.">
-              <div role="tablist" aria-label="Khoảng thời gian" className="inline-flex p-1 rounded-xl bg-slate-100">
-                {(['30d', 'all'] as Range[]).map((value) => (
-                  <button key={value} type="button" role="tab" aria-selected={range === value} onClick={() => setRange(value)}
-                    className={`min-h-[40px] px-4 rounded-lg text-sm font-medium transition-colors duration-150 ${range === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
-                    {value === '30d' ? '30 ngày' : 'Toàn thời gian'}
-                  </button>
-                ))}
-              </div>
+              {/* Story 22.3: dùng Tabs shadcn cho bộ lọc khoảng thời gian */}
+              <Tabs value={range} onValueChange={(v) => setRange(v as Range)}>
+                <TabsList aria-label="Khoảng thời gian" className="inline-flex h-auto p-1 rounded-xl bg-slate-100">
+                  {(['30d', 'all'] as Range[]).map((value) => (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      className="min-h-[44px] px-4 rounded-lg text-sm font-medium text-slate-600 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+                    >
+                      {value === '30d' ? '30 ngày' : 'Toàn thời gian'}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {isCtv ? (
                   <>

@@ -8,6 +8,8 @@ import { DEFAULT_COST_OPTIONS, estimateMonthlyCost } from '../../utils/livingCos
 import { Lang } from '../../utils/shareLang.js';
 import { isVideoUrl } from '../../utils/media.js';
 import { X } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table';
+import { cn } from '@/lib/utils';
 
 const COPY = {
   vi: { title: 'So sánh căn', price: 'Giá thuê', place: 'Khu vực', beach: 'Cách biển', area: 'Diện tích', rooms: 'Loại căn', baths: 'Phòng tắm', fees: 'Điện / Nước', service: 'Dịch vụ / Gửi xe', included: 'Đã bao gồm', total: 'Tổng ước tính*', best: 'Tốt nhất', yes: 'Có', no: 'Không', shared: 'Dùng chung', unknown: 'Chưa rõ', none: '—', note: '* 2 người, điều hoà mức Vừa (8–10h/ngày) — ước tính tham khảo.', error: 'Không tải được thông tin căn.', retry: 'Thử lại' },
@@ -114,39 +116,40 @@ export const CompareSheet: React.FC<{ ids: string[]; onClose: () => void }> = ({
         </div>
       )}
       {data && (
-        <div className="flex-1 min-h-0 overflow-auto overscroll-contain snap-x snap-mandatory scroll-pl-28 pb-badge-safe">
-          <table className="border-separate border-spacing-0 text-sm">
-            <thead>
-              <tr>
-                <th className="sticky left-0 top-0 z-20 w-28 min-w-28 bg-white border-b border-slate-200" />
+        // Story 22.5: bỏ overflow-auto lớp trong của Table để không cuộn 2 lớp và giữ sticky + snap-x
+        <div className="flex-1 min-h-0 overflow-auto overscroll-contain snap-x snap-mandatory scroll-pl-28 pb-badge-safe [&>div]:overflow-visible">
+          <Table className="w-auto border-separate border-spacing-0">
+            <TableHeader>
+              <TableRow className="border-0 hover:bg-transparent">
+                <TableHead className="h-auto sticky left-0 top-0 z-20 w-28 min-w-28 bg-white border-b border-slate-200" />
                 {data.apartments.map((apt) => (
-                  <th key={apt._id} scope="col" className="sticky top-0 z-10 w-[62vw] min-w-[62vw] sm:w-64 sm:min-w-64 p-2 snap-start bg-white border-b border-l border-slate-200 text-left align-top">
+                  <TableHead key={apt._id} scope="col" className="h-auto sticky top-0 z-10 w-[62vw] min-w-[62vw] sm:w-64 sm:min-w-64 p-2 snap-start bg-white border-b border-l border-slate-200 text-left align-top">
                     {coverOf(apt) && <img src={coverOf(apt)} alt="" className="w-full h-24 rounded-lg object-cover bg-slate-100" />}
                     <p className="mt-1.5 font-semibold text-slate-900 line-clamp-2">{apt.title}</p>
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.map((row) => {
                 const cells = data.apartments.map(row.cells);
                 const best = bestIndex(cells);
                 return (
-                  <tr key={row.label}>
-                    <th scope="row" className="sticky left-0 z-10 w-28 min-w-28 p-2 bg-slate-50 border-b border-slate-200 text-left text-xs font-semibold text-slate-600 align-top">
+                  <TableRow key={row.label} className="border-0 hover:bg-transparent">
+                    <TableHead scope="row" className="h-auto sticky left-0 z-10 w-28 min-w-28 p-2 bg-slate-50 border-b border-slate-200 text-left text-xs font-semibold text-slate-600 align-top">
                       {row.label}
-                    </th>
+                    </TableHead>
                     {cells.map((cell, index) => (
-                      <td key={data.apartments[index]._id} className={`p-2 border-b border-l border-slate-200 align-top text-slate-800 ${index === best ? 'bg-emerald-50' : ''}`}>
+                      <TableCell key={data.apartments[index]._id} className={cn('p-2 border-b border-l border-slate-200 align-top text-slate-800', index === best && 'bg-emerald-50')}>
                         {cell.text}
                         {index === best && <span className="block mt-0.5 text-xs font-bold text-emerald-800">{copy.best}</span>}
-                      </td>
+                      </TableCell>
                     ))}
-                  </tr>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           <p className="p-3 text-xs text-slate-500">{copy.note}</p>
         </div>
       )}

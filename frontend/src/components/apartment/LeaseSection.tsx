@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Apartment, LeaseInput, apartmentApi } from '../../api/apartmentApi.js';
 import { userApi } from '../../api/userApi.js';
 import { LeaseFormSheet } from './LeaseFormSheet.js';
@@ -36,7 +37,7 @@ export const LeaseSection: React.FC<{ apartment: Apartment; onChanged: () => voi
       setPanel(null);
       onChanged();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Không lưu được, vui lòng thử lại');
+      toast.error(err.response?.data?.message || 'Không lưu được, vui lòng thử lại');
     } finally {
       setBusy(false);
     }

@@ -3,6 +3,7 @@ import { ClipboardList, WifiOff } from 'lucide-react';
 import { EmptyState } from '../components/ui/EmptyState.js';
 import { Button } from '../components/ui/Button.js';
 import { useApp } from '../components/layout/AppShell.js';
+import { useConfirm } from '../components/layout/ConfirmProvider.js';
 import { PullIndicator } from '../components/layout/PullIndicator.js';
 import { usePullToRefresh } from '../hooks/usePullToRefresh.js';
 import { ApartmentPayload } from '../api/apartmentApi.js';
@@ -11,6 +12,7 @@ import { useSubmissions } from '../hooks/useSubmissions.js';
 import { ApartmentModal } from '../components/apartment/ApartmentModal.js';
 import { SubmissionCard } from '../components/submissions/SubmissionCard.js';
 import { DuplicateDialog, RejectDialog } from '../components/submissions/ReviewDialogs.js';
+import { Tabs, TabsList, TabsTrigger } from '@/components/shadcn/tabs';
 
 const REVIEW_TABS = [
   { status: 'PENDING', label: 'Chờ duyệt' },
@@ -29,6 +31,7 @@ export const SubmissionsPage: React.FC = () => {
   const [duplicates, setDuplicates] = useState<{ submission: ListingSubmission; items: DuplicateApartment[] } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const confirm = useConfirm();
 
 
   const isManager = currentUser?.role === 'MANAGER' || currentUser?.role === 'ADMIN';
@@ -101,9 +104,10 @@ export const SubmissionsPage: React.FC = () => {
             {...(isManager
               ? { onApprove: () => startApprove(submission), onReject: () => setRejecting(submission) }
               : {
-                  onWithdraw: () =>
-                    window.confirm('Rút tin này? Quản lý sẽ không thấy tin nữa.') &&
-                    run(submission, () => submissionApi.withdraw(submission._id), 'Đã rút tin'),
+                  onWithdraw: async () => {
+                    const ok = await confirm({ title: 'Rút tin này?', description: 'Quản lý sẽ không thấy tin nữa.', confirmText: 'Rút tin', tone: 'danger' });
+                    if (ok) run(submission, () => submissionApi.withdraw(submission._id), 'Đã rút tin');
+                  },
                 })}
           />
         ))}
@@ -125,19 +129,20 @@ export const SubmissionsPage: React.FC = () => {
         </div>
 
         {isManager && (
-          <div role="tablist" className="flex gap-1 p-1 rounded-xl bg-slate-200/60 w-fit">
-            {REVIEW_TABS.map((item) => (
-              <button
-                key={item.label}
-                role="tab"
-                aria-selected={tab === item.status}
-                onClick={() => setTab(item.status)}
-                className={`h-10 px-4 rounded-lg text-sm font-medium ${tab === item.status ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          /* Story 22.3: dùng Tabs shadcn cho tab duyệt tin */
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList className="flex h-auto gap-1 p-1 rounded-xl bg-slate-200/60 w-fit">
+              {REVIEW_TABS.map((item) => (
+                <TabsTrigger
+                  key={item.label}
+                  value={item.status}
+                  className="min-h-[44px] px-4 rounded-lg text-sm font-medium text-slate-600 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+                >
+                  {item.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         )}
 
         {message && (
