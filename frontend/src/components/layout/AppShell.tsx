@@ -17,6 +17,7 @@ import { LiveToast } from './LiveToast.js';
 import { useRealtimeInventory } from '../../hooks/useRealtimeInventory.js';
 import { saveAdminMode } from '../admin/adminNav.js';
 import { ConfirmProvider } from './ConfirmProvider.js';
+import { TopProgressBar } from './TopProgressBar.js';
 import { Toaster } from '@/components/shadcn/sonner';
 import { TooltipProvider } from '@/components/shadcn/tooltip';
 
@@ -92,6 +93,7 @@ export const AppShell: React.FC = () => {
       <ConfirmProvider>
       {/* Story 22.2: thông báo nổi thay alert(); trên-giữa để không che menu đáy; nền sáng như app */}
       <Toaster position="top-center" theme="light" richColors closeButton />
+      <TopProgressBar /> {/* Story 24.2 */}
       <div className="min-h-screen bg-slate-50">
         <Navbar user={user} pendingCount={pendingCount} accountMenu={accountMenu} adminArea={adminArea} />
         <Outlet />

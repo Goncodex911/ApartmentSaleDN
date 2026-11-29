@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { LoginPage } from './pages/LoginPage.js';
 import { ApartmentsPage } from './pages/ApartmentsPage.js';
@@ -8,6 +8,7 @@ import { AppShell } from './components/layout/AppShell.js';
 import { AdminLayout } from './components/admin/AdminLayout.js';
 import { lastAdminMode } from './components/admin/adminNav.js';
 import { Skeleton } from './components/ui/Skeleton.js';
+import { progress } from './utils/progress.js';
 
 /**
  * Story 19.11: trang ít dùng (Quản trị, Cào tin, Kiểm duyệt, Khách hàng, trang khách...) tải khi cần → bundle chính nhẹ cho CTV dùng 4G.
@@ -22,13 +23,20 @@ function lazyPage<K extends string>(loader: () => Promise<Record<K, React.Compon
   );
 }
 
-const PageFallback: React.FC = () => (
+// Story 24.2: trang đang tải lười → báo thanh chờ (chỉ hiện nếu quá 300ms)
+const PageFallback: React.FC = () => {
+  useEffect(() => {
+    progress.start();
+    return progress.done;
+  }, []);
+  return (
   <div className="max-w-5xl mx-auto px-4 pt-4 space-y-3" aria-busy="true" aria-label="Đang tải trang">
     <Skeleton className="h-7 w-48 rounded-lg" />
     <Skeleton className="h-40 rounded-2xl" />
     <Skeleton className="h-40 rounded-2xl" />
   </div>
-);
+  );
+};
 
 const PublicListingPage = lazyPage(() => import('./pages/PublicListingPage.js'), 'PublicListingPage');
 const LeadsPage = lazyPage(() => import('./pages/LeadsPage.js'), 'LeadsPage');

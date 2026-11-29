@@ -1,0 +1,91 @@
+/* Epic 24: chuyển cảnh, hiệu ứng nhỏ, kính mờ, minh họa màn trống — tách khỏi index.css cho gọn (dùng token --dur-* / --ease-* ở index.css) */
+/* Story 24.3: chuyển trang / chuyển cảnh bằng View Transitions API */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-out);
+}
+/* Thanh trên & menu đáy đứng yên khi đổi trang (không mờ theo nội dung) */
+.vt-app-header { view-transition-name: app-header; }
+.vt-app-nav { view-transition-name: app-nav; }
+/* Đi sâu: trang mới trượt vào từ phải; quay lại: trượt ra về phải — đi đường nào về đường đó */
+html[data-nav-direction='forward']::view-transition-old(root) { animation: vt-out-left var(--dur-slow) var(--ease-spring) both; }
+html[data-nav-direction='forward']::view-transition-new(root) { animation: vt-in-right var(--dur-slow) var(--ease-spring) both; }
+html[data-nav-direction='back']::view-transition-old(root) { animation: vt-out-right var(--dur-slow) var(--ease-spring) both; }
+html[data-nav-direction='back']::view-transition-new(root) { animation: vt-in-left var(--dur-slow) var(--ease-spring) both; }
+@keyframes vt-in-right { from { opacity: 0; transform: translateX(24px); } }
+@keyframes vt-in-left { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes vt-out-left { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes vt-out-right { to { opacity: 0; transform: translateX(24px); } }
+/* Ảnh thẻ căn "phóng" thành ảnh chi tiết */
+::view-transition-group(apartment-photo) {
+  animation-duration: var(--dur-slow);
+  animation-timing-function: var(--ease-spring);
+}
+/* Story 24.5: nảy nhẹ 1 lần cho icon xác nhận & ghim đang chọn */
+@keyframes pop {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.12); }
+}
+.animate-pop { animation: pop var(--dur-slow) var(--ease-spring-bouncy); }
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop { animation: none; }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Story 24.7: kính mờ cho 2 thanh cố định (thanh trên, menu đáy) — chỉ ở đây để blur không tốn GPU nơi khác */
+.glass-bar {
+  background-color: rgb(255 255 255 / 0.75);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+}
+/* Thanh trên phẳng ở đầu trang, có bóng mảnh khi đã cuộn (Navbar đặt data-scrolled) */
+.vt-app-header {
+  transition: box-shadow var(--dur-base) var(--ease-out);
+}
+.vt-app-header[data-scrolled] {
+  box-shadow: 0 1px 0 rgb(15 23 42 / 0.08), 0 4px 12px rgb(15 23 42 / 0.06);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-bar {
+    background-color: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Story 24.8: minh họa màn trống — chuyển động chạy 1 lần, không lặp */
+.art-sweep {
+  transform-box: fill-box;
+  animation: art-sweep 900ms var(--ease-out) backwards;
+}
+.art-blink {
+  animation: art-blink 1s steps(1) backwards;
+}
+.art-draw {
+  stroke-dasharray: 1;
+  animation: art-draw 600ms var(--ease-out) backwards;
+}
+.art-draw-late {
+  animation-delay: 400ms;
+}
+@keyframes art-sweep {
+  0% { transform: translate(-6px, -2px); }
+  50% { transform: translate(3px, 0); }
+  100% { transform: none; }
+}
+@keyframes art-blink {
+  0%, 50% { opacity: 0.25; }
+  25%, 75% { opacity: 1; }
+}
+@keyframes art-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .art-sweep, .art-blink, .art-draw {
+    animation: none;
+  }
+}

@@ -28,6 +28,7 @@ interface ApartmentCardProps {
   liveTag?: LiveTag; // Story 11.4: căn vừa đổi ở máy khác trong lúc đang xem
   // Story 11.3: chế độ chọn căn dẫn khách — bấm thẻ là tích / bỏ tích thay vì mở chi tiết
   selection?: { selected: boolean; disabledReason?: string; onToggle: () => void };
+  enterIndex?: number; // Story 24.4: vị trí trong lần tải → 6 thẻ đầu hiện lần lượt (chỉ khi thẻ mới gắn vào, real-time không chạy lại)
 }
 
 const LIVE_LABEL: Record<LiveTag, string> = { DEPOSITED: 'VỪA CỌC', RENTED: 'VỪA CHO THUÊ', PRICE_DROP: 'Giảm giá' };
@@ -38,7 +39,7 @@ const pill = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100
  * - card: ảnh 4:3 vuốt được, giá to màu navy, nhãn thông số, nút Copy tin + Tạo link ngay trên thẻ.
  * - list: ảnh nhỏ bên trái, mật độ cao (giao diện trước Story 12.2).
  */
-export const ApartmentCard: React.FC<ApartmentCardProps> = ({ apartment, currentUser, onOpen, layout = 'card', liveTag, selection }) => {
+export const ApartmentCard: React.FC<ApartmentCardProps> = ({ apartment, currentUser, onOpen, layout = 'card', liveTag, selection, enterIndex }) => {
   const activate = () => (selection ? !selection.disabledReason && selection.onToggle() : onOpen(apartment));
   const isGone = liveTag === 'DEPOSITED' || liveTag === 'RENTED';
   const daysLeft = apartment.status === 'RENTED' && apartment.lease ? leaseDaysLeft(apartment.lease.endDate) : null;
@@ -93,7 +94,8 @@ export const ApartmentCard: React.FC<ApartmentCardProps> = ({ apartment, current
       aria-disabled={selection?.disabledReason ? true : undefined}
       onClick={activate}
       onKeyDown={(e) => e.key === 'Enter' && activate()}
-      className={`relative bg-white rounded-2xl border border-slate-200 cursor-pointer hover:border-slate-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent ${
+      style={enterIndex !== undefined && enterIndex < 6 ? { animationDelay: `${enterIndex * 40}ms` } : undefined}
+      className={`${enterIndex !== undefined && enterIndex < 6 ? 'animate-rise-in ' : ''}relative bg-white rounded-2xl border border-slate-200 cursor-pointer hover:border-slate-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent ${
         layout === 'card' ? 'overflow-hidden' : 'flex gap-3 p-3 active:bg-slate-50'
       } ${selection?.selected ? 'border-brand-accent ring-2 ring-brand-accent' : ''} ${selection?.disabledReason ? 'opacity-60' : ''} [&>*]:transition-[opacity,filter] [&>*]:duration-500 motion-reduce:[&>*]:transition-none ${
         isGone ? '[&>:not(span)]:opacity-50 [&>:not(span)]:grayscale' : '' // Làm mờ ảnh + nội dung, giữ nhãn rõ nét
@@ -113,10 +115,10 @@ export const ApartmentCard: React.FC<ApartmentCardProps> = ({ apartment, current
 
       {layout === 'card' ? (
         <>
-          <CardPhotoCarousel photos={photos} videoCount={media.videos.length} title={apartment.title} onPhotoTap={openPhoto} />
+          <CardPhotoCarousel photos={photos} videoCount={media.videos.length} title={apartment.title} onPhotoTap={openPhoto} photoId={apartment._id} />
           <div className="p-3 space-y-2">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-lg font-bold text-brand-navy leading-tight">
+              <p className="text-lg font-bold text-brand-navy leading-tight tabular-nums">
                 {price}
                 <span className="text-sm font-medium text-slate-600">/tháng</span>
               </p>
@@ -144,6 +146,7 @@ export const ApartmentCard: React.FC<ApartmentCardProps> = ({ apartment, current
             <div className="relative shrink-0">
               <img
                 src={photos[0]}
+                data-photo-id={apartment._id}
                 alt={apartment.title}
                 loading="lazy"
                 crossOrigin={imageCors(photos[0])}
@@ -179,7 +182,7 @@ export const ApartmentCard: React.FC<ApartmentCardProps> = ({ apartment, current
             </p>
             <div className="mt-auto flex items-end justify-between gap-2 pt-1">
               <div className="min-w-0">
-                <p className="text-base font-bold text-brand-navy">
+                <p className="text-base font-bold text-brand-navy tabular-nums">
                   {price}
                   <span className="text-xs font-normal text-slate-600">/tháng</span>
                 </p>

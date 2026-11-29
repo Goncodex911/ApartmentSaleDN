@@ -16,7 +16,7 @@ const cell = 'relative flex-1 min-w-[64px] h-14 flex items-center justify-center
 const Tab: React.FC<{ to: string; label: string; icon: LucideIcon; badge?: number; also?: string }> = ({ to, label, icon: Icon, badge, also }) => {
   const onAlso = useLocation().pathname === also;
   return (
-  <NavLink to={to} aria-label={label} title={label} className={({ isActive }) => `${cell} ${isActive || onAlso ? 'text-indigo-600' : 'text-slate-500'}`}>
+  <NavLink to={to} viewTransition aria-label={label} title={label} className={({ isActive }) => `${cell} ${isActive || onAlso ? 'text-indigo-600' : 'text-slate-500'}`}>
     {({ isActive: onTo }) => (
       <>
         {(onTo || onAlso) && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-indigo-600" aria-hidden />}
@@ -41,7 +41,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ isManager, isAdmin, pendin
   const MainIcon = isManager ? Sparkles : Plus;
 
   return (
-    <nav aria-label="Menu chính" className="md:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 pb-bottom-nav">
+    <nav aria-label="Menu chính" className="vt-app-nav md:hidden fixed inset-x-0 bottom-0 z-30 glass-bar border-t border-slate-200/70 pb-bottom-nav">
       <div className="flex items-center justify-around max-w-md mx-auto">
         <Tab to="/apartments" label="Bảng hàng" icon={LayoutGrid} also="/map" />
         <Tab to="/leads" label="Khách hàng" icon={Users} />

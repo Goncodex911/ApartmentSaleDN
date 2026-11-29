@@ -1,6 +1,7 @@
 import React from 'react';
 import { LayoutGrid, List, Map as MapIcon, Plus, Route } from 'lucide-react';
 import { Button } from '../ui/Button.js';
+import { CountUp } from '../ui/CountUp.js';
 
 // Story 12.2: 3 kiểu xem trong 1 nhóm nút, nhớ lâu dài (localStorage); người mới mặc định Thẻ ảnh.
 // Story 23.1: "Bản đồ" mở trang riêng /map → chỉ nhớ Thẻ ảnh / Danh sách gọn (ai từng lưu "map" → về Thẻ ảnh)
@@ -45,7 +46,7 @@ export const ListingsHeader: React.FC<ListingsHeaderProps> = ({ total, view, onV
   <div className="flex items-center justify-between gap-2">
     <div className="min-w-0">
       <h1 className="text-xl font-bold text-slate-900">Bảng hàng</h1>
-      <p className="text-sm text-slate-600">{total} căn hộ</p>
+      <p className="text-sm text-slate-600"><CountUp value={total} /> căn hộ</p>
     </div>
     <button
       type="button"

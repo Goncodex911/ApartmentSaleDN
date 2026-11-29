@@ -59,7 +59,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ title, onClose, childr
         tabIndex={-1}
         // Điện thoại: đặt sẵn ngoài màn hình (translateY 100%) → hook trượt lên; cao cố định theo nấc lớn nhất nếu có nấc
         style={isMobile ? { transform: 'translate3d(0, 100%, 0)', height: snapPoints ? `${maxSnap * 100}dvh` : undefined, maxHeight: `${maxSnap * 100}dvh` } : undefined}
-        className={`absolute inset-x-0 bottom-0 flex flex-col bg-white rounded-t-2xl shadow-2xl shadow-slate-900/20 outline-none will-change-transform sm:relative sm:inset-auto sm:w-full sm:max-h-[85vh] sm:rounded-2xl ${wide ? 'sm:max-w-lg' : 'sm:max-w-md'}`}
+        className={`absolute inset-x-0 bottom-0 flex flex-col bg-white rounded-t-2xl shadow-dialog outline-none will-change-transform sm:relative sm:inset-auto sm:w-full sm:max-h-[85vh] sm:rounded-2xl ${wide ? 'sm:max-w-lg' : 'sm:max-w-md'}`}
       >
         <div {...handleProps} className="shrink-0 px-4 pt-2 pb-2 touch-none select-none cursor-grab active:cursor-grabbing sm:cursor-default">
           <div className="w-10 h-1.5 mx-auto mb-2 rounded-full bg-slate-300 sm:hidden" aria-hidden />

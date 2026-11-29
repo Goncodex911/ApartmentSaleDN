@@ -53,11 +53,12 @@ export const CopyShareButton: React.FC<CopyShareButtonProps> = ({ apartment, ctv
           onClick={handleCopy}
           disabled={isRented || !ctv}
           aria-label={copied ? 'Đã gửi / copy tin gửi khách' : share ? 'Gửi khách' : 'Copy tin gửi khách'}
-          className={`flex items-center justify-center gap-1.5 rounded-xl text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl text-sm font-medium transition-colors duration-base disabled:opacity-40 disabled:cursor-not-allowed ${
             compact ? 'w-11 h-11 shrink-0' : primary ? 'w-full h-12 px-4 text-base font-semibold' : 'w-full h-11 px-3'
           } ${copied ? 'bg-emerald-700 text-white' : primary ? 'bg-brand-accent text-white hover:bg-brand-accent-dark' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}`}
         >
-          {copied ? <Check className="w-4 h-4" /> : share ? <Send className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+          {/* Story 24.5: key riêng để React gắn lại icon ✓ và chạy hiệu ứng nảy */}
+          {copied ? <Check key="check" className="w-4 h-4 animate-pop motion-reduce:animate-none" /> : share ? <Send key="send" className="w-4 h-4" /> : <Copy key="copy" className="w-4 h-4" />}
           {!compact && (copied ? (share ? 'Đã gửi' : 'Đã copy') : share ? 'Gửi khách' : 'Copy tin')}
         </button>
       </IconTooltip>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isStandalone } from '../utils/device.js';
+import { tapFeedback } from '../utils/haptics.js';
 
 const THRESHOLD = 70; // Kéo quá 70px rồi thả → tải lại
 const MAX_PULL = 110;
@@ -41,7 +42,9 @@ export function usePullToRefresh(onRefresh: () => void, force = false) {
     };
     const onMove = (e: TouchEvent) => {
       if (startY === null) return;
-      distance = Math.max(0, Math.min(MAX_PULL, (e.touches[0].clientY - startY) * 0.6)); // 0.6: cảm giác kéo nặng tay như app
+      const next = Math.max(0, Math.min(MAX_PULL, (e.touches[0].clientY - startY) * 0.6)); // 0.6: cảm giác kéo nặng tay như app
+      if (distance < THRESHOLD && next >= THRESHOLD) tapFeedback(); // Story 24.8: rung nhẹ 1 lần khi vừa qua ngưỡng
+      distance = next;
       setPull(distance);
     };
     const onEnd = () => {
@@ -64,5 +67,5 @@ export function usePullToRefresh(onRefresh: () => void, force = false) {
     };
   }, [onRefresh, force]);
 
-  return { pull, refreshing, ready: pull >= THRESHOLD };
+  return { pull, refreshing, progress: Math.min(1, pull / THRESHOLD) };
 }

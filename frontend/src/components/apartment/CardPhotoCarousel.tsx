@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Camera, ImageOff, Video } from 'lucide-react';
-import { cardSizeUrl } from '../../utils/cloudinaryImage.js';
+import { blurPlaceholderUrl, cardSizeUrl } from '../../utils/cloudinaryImage.js';
 import { imageCors } from '../../utils/offlineCache.js';
 
 const MAX_SLIDES = 5;
@@ -10,11 +10,12 @@ const MAX_SLIDES = 5;
  * sau khi vuốt cuộn → vuốt không mở chi tiết, chạm mới mở. Chỉ ảnh đầu tải ngay, ảnh sau tải khi vuốt tới.
  * Khung 4:3 có kích thước cố định từ đầu → không giật bố cục khi ảnh về.
  */
-export const CardPhotoCarousel: React.FC<{ photos: string[]; videoCount: number; title: string; onPhotoTap?: (index: number) => void }> = ({
+export const CardPhotoCarousel: React.FC<{ photos: string[]; videoCount: number; title: string; onPhotoTap?: (index: number) => void; photoId?: string }> = ({
   photos,
   videoCount,
   title,
   onPhotoTap,
+  photoId,
 }) => {
   const [index, setIndex] = useState(0);
   // Chỉ gắn link cho ảnh đã / sắp xem (Chrome vẫn tải sớm ảnh lazy trong vùng đệm cuộn ngang) → tiết kiệm 4G
@@ -41,12 +42,15 @@ export const CardPhotoCarousel: React.FC<{ photos: string[]; videoCount: number;
           {slides.map((src, i) => (
             <img
               key={src}
+              data-photo-id={i === index ? photoId : undefined} // Story 24.3: ảnh đang hiện → phóng thành ảnh chi tiết
               src={i <= reach ? cardSizeUrl(src) : undefined}
               alt={i === 0 ? title : ''}
               loading={i === 0 ? 'eager' : 'lazy'}
               decoding="async"
               draggable={false}
               crossOrigin={imageCors(src)}
+              // Story 24.4: ảnh mờ siêu nhỏ làm nền → thấy ngay hình dáng phòng thay vì ô xám, ảnh nét tải xong tự che lên
+              style={{ backgroundImage: blurPlaceholderUrl(src) ? `url("${blurPlaceholderUrl(src)}")` : undefined }}
               // Story 20.8: chạm ảnh → xem toàn màn hình (không mở chi tiết); vuốt cuộn không phát click nên không mở nhầm
               onClick={
                 onPhotoTap &&
@@ -55,7 +59,7 @@ export const CardPhotoCarousel: React.FC<{ photos: string[]; videoCount: number;
                   onPhotoTap(i);
                 })
               }
-              className="w-full h-full shrink-0 snap-center object-cover"
+              className="w-full h-full shrink-0 snap-center object-cover bg-cover bg-center"
             />
           ))}
         </div>

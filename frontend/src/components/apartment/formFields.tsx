@@ -47,7 +47,8 @@ export const ToggleChip: React.FC<{ checked: boolean; onChange: (checked: boolea
     type="button"
     aria-pressed={checked}
     onClick={() => onChange(!checked)}
-    className={`min-h-[44px] px-4 rounded-full border text-sm cursor-pointer transition-colors ${
+    // Story 24.5: chuyển màu + co 0.96 khi nhấn
+    className={`min-h-[44px] px-4 rounded-full border text-sm cursor-pointer transition-[background-color,border-color,color,transform] duration-base ease-spring active:duration-fast active:scale-[0.96] motion-reduce:transform-none ${
       checked ? 'border-brand-accent bg-brand-accent text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
     }`}
   >
