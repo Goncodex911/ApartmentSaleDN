@@ -26,7 +26,7 @@ export const apiClient = axios.create({
 });
 
 // Story 24.2: thanh chờ — bỏ qua request chạy nền không chặn thao tác (chuông, đếm, gợi ý khi gõ đã có vòng quay riêng)
-const SILENT_URLS = ['/notifications', '/submissions/pending-count', '/apartments/search/missing-count', '/apartments/search/geo/suggest'];
+const SILENT_URLS = ['/notifications', '/submissions/pending-count', '/apartments/search/missing-count', '/apartments/search/geo/suggest', '/apartments/search/streets', '/apartments/search/price-stats'];
 type TrackedConfig = { url?: string; _progress?: boolean };
 const finishProgress = (config?: TrackedConfig) => {
   if (!config?._progress) return;

@@ -102,7 +102,7 @@ export const MapPage: React.FC = () => {
 
       <TourControls tour={tour} />
       {isFilterOpen && (
-        <FilterSheet initial={filters} isManager={isManager} onClose={() => setIsFilterOpen(false)} onApply={(next) => { applyFilters(next); setIsFilterOpen(false); }} />
+        <FilterSheet initial={filters} query={query} isManager={isManager} onClose={() => setIsFilterOpen(false)} onApply={(next) => { applyFilters(next); setIsFilterOpen(false); }} />
       )}
       <ApartmentDetailModal
         key={selected?._id}

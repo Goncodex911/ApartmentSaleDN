@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../components/layout/AppShell.js';
 import { PullIndicator } from '../components/layout/PullIndicator.js';
+import { StreetSearchInput } from '../components/apartment/StreetSearchInput.js';
 import { usePullToRefresh } from '../hooks/usePullToRefresh.js';
 import { tapFeedback } from '../utils/haptics.js';
 import { Apartment, apartmentApi } from '../api/apartmentApi.js';
@@ -160,13 +161,11 @@ export const ApartmentsPage: React.FC = () => {
         <div className="flex gap-2">
           <form className="relative flex-1" onSubmit={(e) => { e.preventDefault(); search(searchText); }}>
             <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-            <input
-              type="search"
-              enterKeyHint="search"
+            {/* Story 25.3: gợi ý tên đường có trong kho */}
+            <StreetSearchInput
               value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder="VD: studio Hải Châu dưới 6tr"
-              aria-label="Tìm căn hộ"
+              onChange={setSearchText}
+              onPick={(street) => { setSearchText(street); search(street); }}
               className="w-full h-11 pl-9 pr-9 text-base sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
             {searchText && (
@@ -248,7 +247,7 @@ export const ApartmentsPage: React.FC = () => {
       <TourControls tour={tour} />
 
       {isFilterOpen && (
-        <FilterSheet initial={filters} isManager={isManager} onClose={() => setIsFilterOpen(false)} onApply={(next) => { applyFilters(next); setIsFilterOpen(false); }} />
+        <FilterSheet initial={filters} query={query} isManager={isManager} onClose={() => setIsFilterOpen(false)} onApply={(next) => { applyFilters(next); setIsFilterOpen(false); }} />
       )}
       <ApartmentDetailModal
         key={selectedApartment?._id}

@@ -28,6 +28,10 @@ searchRoutes.get('/geo', authMiddleware, geoLimiter, SearchController.geo);
 // Story 21.1: gợi ý khi gõ (Photon) — client chờ ngừng gõ 350ms rồi mới gọi; 60 lần / phút / tài khoản
 const suggestLimiter = rateLimit({ windowMs: 60_000, max: 60, message: 'Bạn gõ tìm địa chỉ quá nhanh, vui lòng chờ một chút', key: (req) => (req as AuthRequest).user!.id });
 searchRoutes.get('/geo/suggest', authMiddleware, suggestLimiter, SearchController.geoSuggest);
+// Story 25.3: gợi ý tên đường trong kho (không gọi dịch vụ ngoài) — dùng chung hạn mức 60 lần / phút
+searchRoutes.get('/streets', authMiddleware, suggestLimiter, SearchController.streets);
+// Story 25.5: số liệu biểu đồ giá trong Bộ lọc (chỉ tổng hợp, cache 60 giây)
+searchRoutes.get('/price-stats', authMiddleware, SearchController.priceStats);
 
 // GET /api/v1/apartments/search/missing-count - Số căn còn thiếu thông tin (Story 21.4)
 searchRoutes.get('/missing-count', authMiddleware, SearchController.missingCount);

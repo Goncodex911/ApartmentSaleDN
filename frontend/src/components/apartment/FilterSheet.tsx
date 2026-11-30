@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Landmark, apartmentApi } from '../../api/apartmentApi.js';
 import { AMENITY_KEYS, AREA_RANGES, ApartmentFilterValues, EMPTY_FILTERS, countActiveFilters } from '../../hooks/useApartmentSearch.js';
 import { amenityLabel } from '../../utils/amenities.js';
@@ -8,7 +8,13 @@ import { PROPERTY_TYPES, ZONES } from '../../utils/danang.js';
 import { STATUS_ORDER, STATUS_STYLE } from '../../utils/statusStyle.js';
 import { Button } from '../ui/Button.js';
 import { Select } from '../ui/Input.js';
+import { usePriceStats } from '../../hooks/usePriceStats.js';
+import { PRICE_MAX } from '../../utils/priceInput.js';
 
+// Story 25.6: khối giá (kèm thư viện thanh trượt) chỉ tải khi mở Bộ lọc — không đội JS chính của Bảng hàng
+const PriceRangeFilter = lazy(() => import('./PriceRangeFilter.js').then((m) => ({ default: m.PriceRangeFilter })));
+
+// Mốc giá cố định — còn dùng cho thống kê ở Tổng quan (Bộ lọc đã chuyển sang thanh trượt, Story 25.6)
 export const PRICE_RANGES = [
   { id: 'under_5m', label: 'Dưới 5 triệu' },
   { id: '5m_8m', label: '5 – 8 triệu' },
@@ -53,6 +59,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 
 interface FilterSheetProps {
   initial: ApartmentFilterValues;
+  query?: string; // Từ khóa đang tìm → biểu đồ giá khớp đúng danh sách (Story 25.6)
   isManager: boolean;
   onApply: (filters: ApartmentFilterValues) => void;
   onClose: () => void;
@@ -61,16 +68,17 @@ interface FilterSheetProps {
 // Bảng trượt Bộ lọc (Story 4.3 thu gọn): chọn trên bản nháp, chỉ áp dụng khi bấm "Xem kết quả"
 export const NEEDS_LOCATION_LABEL = 'Chưa có vị trí chính xác';
 
-export const FilterSheet: React.FC<FilterSheetProps> = ({ initial, isManager, onApply, onClose }) => {
+export const FilterSheet: React.FC<FilterSheetProps> = ({ initial, query = '', isManager, onApply, onClose }) => {
   const [draft, setDraft] = useState(initial);
   const [landmarks, setLandmarks] = useState<Landmark[]>([]);
+  const priceStats = usePriceStats(draft, query);
 
   useEffect(() => {
     apartmentApi.getLandmarks().then((res) => setLandmarks(res.data || [])).catch(() => undefined);
   }, []);
 
   // Chip chọn 1: bấm lại chip đang chọn thì bỏ chọn
-  const pick = (field: 'priceRange' | 'areaRange' | 'roomType' | 'status', value: string) =>
+  const pick = (field: 'areaRange' | 'roomType' | 'status', value: string) =>
     setDraft((d) => ({ ...d, [field]: d[field] === value ? '' : value }));
 
   // Chip chọn nhiều
@@ -98,11 +106,15 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({ initial, isManager, on
       }
     >
         <div className="space-y-5 pt-1">
-          <Section title="Khoảng giá">
-            {PRICE_RANGES.map((p) => (
-              <Chip key={p.id} active={draft.priceRange === p.id} onClick={() => pick('priceRange', p.id)}>{p.label}</Chip>
-            ))}
-          </Section>
+          {/* Story 25.6: biểu đồ + thanh trượt 2 đầu thay 5 chip khoảng giá */}
+          <Suspense fallback={<div className="h-56 rounded-xl bg-slate-100 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
+            <PriceRangeFilter
+              min={Number(draft.minPrice) || 0}
+              max={Number(draft.maxPrice) || PRICE_MAX}
+              onChange={(min, max) => setDraft((d) => ({ ...d, minPrice: min > 0 ? String(min) : '', maxPrice: max < PRICE_MAX ? String(max) : '' }))}
+              {...priceStats}
+            />
+          </Suspense>
           <Section title="Diện tích">
             {AREA_RANGES.map((a) => (
               <Chip key={a.id} active={draft.areaRange === a.id} onClick={() => pick('areaRange', a.id)}>{a.label}</Chip>

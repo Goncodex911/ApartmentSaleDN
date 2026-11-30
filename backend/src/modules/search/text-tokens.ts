@@ -61,11 +61,37 @@ const FILLER_WORDS = new Set([
 // Cụm giá/số đứng riêng: "25tr", "6.5", "20trieu", "700usd", "10m"
 const PRICE_TOKEN = /^\d+(?:[.,]\d+)?(?:tr|trieu|cu|k|m|usd)?$/;
 
-/** Lọc bỏ cụm đệm, từ đệm, cụm giá và từ quá ngắn → chỉ còn từ khóa có nghĩa. */
+// Story 25.2: từ đệm hay nằm trong tên đường ("Hải Phòng", "Chương Dương", "Đống Đa", "Tôn Đức Thắng", "Phan Tứ")
+const NAME_PART_WORDS = new Set(['phong', 'duong', 'tu', 'co', 'da', 'truong', 'thang', 'cu', 'phuong', 'quan', 'to']);
+const isNameWord = (word = '') => /^[a-z]{2,}$/.test(word) && !FILLER_WORDS.has(word);
+
+/**
+ * Lọc bỏ cụm đệm, từ đệm, cụm giá và từ quá ngắn → chỉ còn từ khóa có nghĩa.
+ * `tokens` giữ chỗ trống ('') ở các từ đã bóc (quận, tiếng lóng…) để biết từ nào đứng liền sau tên riêng.
+ * Story 25.2: số trơn hoặc từ đệm ở `NAME_PART_WORDS` đứng NGAY SAU tên riêng là một phần tên đường → giữ
+ * ("An Hải 5", "Hải Phòng"); "2 Tháng 9" giữ cả cụm.
+ */
 export function meaningfulWords(tokens: string[]): string[] {
   const rest = [...tokens];
   while (consumePhrase(rest, FILLER_PHRASES)) {
     /* bỏ lần lượt mọi cụm đệm */
   }
-  return rest.filter((word) => word.length >= 2 && !FILLER_WORDS.has(word) && !PRICE_TOKEN.test(word));
+  const keep = (word: string, i: number) => {
+    const prev = tokens[i - 1];
+    const isNum = (k: number) => /^\d+$/.test(tokens[k] || '');
+    // Cụm ngày làm tên đường "2 Tháng 9", "30 Tháng 4": số – tháng – số
+    if ((word === 'thang' && isNum(i - 1) && isNum(i + 1)) || (isNum(i) && (tokens[i + 1] === 'thang' ? isNum(i + 2) : prev === 'thang' && isNum(i - 2)))) return true;
+    if (isNum(i) && isNameWord(prev)) return true;
+    if (NAME_PART_WORDS.has(word) && isNameWord(prev)) return true;
+    return word.length >= 2 && !FILLER_WORDS.has(word) && !PRICE_TOKEN.test(word);
+  };
+  // Số / "tháng" thuộc tên đường dính vào từ đứng trước thành 1 cụm ("hai 5", "2 thang 9") — không thành số rời khớp lung tung
+  const words: string[] = [];
+  rest.forEach((word, i) => {
+    if (!word || !keep(word, i)) return;
+    const glue = words.length > 0 && rest[i - 1] && keep(rest[i - 1], i - 1) && (/^\d+$/.test(word) || word === 'thang');
+    if (glue) words[words.length - 1] += ` ${word}`;
+    else words.push(word);
+  });
+  return words;
 }

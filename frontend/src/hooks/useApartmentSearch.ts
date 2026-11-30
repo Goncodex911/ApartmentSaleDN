@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Apartment, apartmentApi, Pagination } from '../api/apartmentApi.js';
+import { LEGACY_PRICE_RANGES } from '../utils/priceInput.js';
 import { APARTMENT_REALTIME, RealtimeData, RealtimeMessage } from '../api/realtimeStream.js';
 
 // Story 20.7: mốc diện tích m², nửa mở [min, max) như khoảng giá
@@ -33,7 +34,8 @@ export const AMENITY_KEYS = ['nearBeach', 'pool', 'gym', 'seaView', 'riverView',
 type AmenityKey = (typeof AMENITY_KEYS)[number];
 
 export type ApartmentFilterValues = {
-  priceRange: string;
+  minPrice: string; // Story 25.6: số đồng dạng chữ ('' = không lọc) — thay mã khoảng giá cố định
+  maxPrice: string;
   areaRange: string; // Story 20.7: mã mốc diện tích (AREA_RANGES) → gửi minArea / maxArea
   roomType: string;
   status: string;
@@ -48,7 +50,8 @@ export type ApartmentFilterValues = {
 } & Record<AmenityKey, boolean>;
 
 export const EMPTY_FILTERS: ApartmentFilterValues = {
-  priceRange: '',
+  minPrice: '',
+  maxPrice: '',
   areaRange: '',
   roomType: '',
   status: '',
@@ -73,14 +76,15 @@ export const EMPTY_FILTERS: ApartmentFilterValues = {
 };
 
 export const countActiveFilters = (f: ApartmentFilterValues) =>
-  [f.priceRange, f.areaRange, f.roomType, f.status, f.landmark || f.place, f.needsLocation, f.missingInfo].filter(Boolean).length + f.zones.length + f.propertyTypes.length + AMENITY_KEYS.filter((key) => f[key]).length;
+  [f.minPrice || f.maxPrice, f.areaRange, f.roomType, f.status, f.landmark || f.place, f.needsLocation, f.missingInfo].filter(Boolean).length + f.zones.length + f.propertyTypes.length + AMENITY_KEYS.filter((key) => f[key]).length;
 
 const PAGE_SIZE = 12;
 const EMPTY_PAGINATION: Pagination = { total: 0, page: 1, limit: PAGE_SIZE, totalPages: 1 };
 
 export function toParams(f: ApartmentFilterValues, page: number) {
   const params: Record<string, string | number | boolean> = { page, limit: PAGE_SIZE };
-  if (f.priceRange) params.priceRange = f.priceRange;
+  if (Number(f.minPrice) > 0) params.minPrice = Number(f.minPrice);
+  if (Number(f.maxPrice) > 0) params.maxPrice = Number(f.maxPrice);
   const area = AREA_RANGES.find((range) => range.id === f.areaRange);
   if (area?.min) params.minArea = area.min;
   if (area?.max) params.maxArea = area.max;
@@ -129,6 +133,9 @@ export function filtersFromSearch(params: URLSearchParams): { filters: Apartment
     else if (typeof empty === 'boolean') filters[key] = raw === '1';
     else filters[key] = raw.slice(0, 100);
   }
+  // Story 25.6: link cũ ?priceRange=8m_12m → đổi sang min / max
+  const legacy = LEGACY_PRICE_RANGES[params.get('priceRange') || ''];
+  if (legacy && !filters.minPrice && !filters.maxPrice) Object.assign(filters, { minPrice: legacy[0] ? String(legacy[0]) : '', maxPrice: legacy[1] ? String(legacy[1]) : '' });
   return { filters: filters as ApartmentFilterValues, query: (params.get('q') || '').slice(0, 300) };
 }
 
