@@ -8,6 +8,8 @@ import { PROPERTY_TYPES, ZONES } from '../apartments/listing-taxonomy.js';
 import { NEW_AMENITY_KEYS } from './slang.dictionary.js';
 import { POIS } from './landmarks.data.js';
 import { searchPlaces, suggestPlaces } from './geo-search.service.js';
+import { suggestStreets } from './street-match.js';
+import { getPriceStats } from './price-stats.service.js';
 import { countMissing } from '../apartments/missing-info.js';
 
 // Ép kiểu tham số query: qs có thể tạo object/mảng (?x[$ne]=1) → chỉ nhận chuỗi
@@ -133,6 +135,18 @@ export class SearchController {
     const minLength = kind ? 2 : 3;
     if (query.length < minLength || query.length > 120) throw { status: 400, message: `Nhập từ ${minLength} đến 120 ký tự để gợi ý địa chỉ` };
     res.status(200).json({ success: true, data: await suggestPlaces(query, kind) });
+  });
+
+  /** GET /api/v1/apartments/search/price-stats — biểu đồ phân bố giá theo bộ lọc, bỏ qua lọc giá (Story 25.5) */
+  static priceStats = asyncHandler(async (req: AuthRequest, res) => {
+    res.status(200).json({ success: true, data: await getPriceStats(parseSearchOptions(req)) });
+  });
+
+  /** GET /api/v1/apartments/search/streets?q= — gợi ý tên đường có trong kho cho ô tìm Bảng hàng (Story 25.3) */
+  static streets = asyncHandler(async (req: AuthRequest, res) => {
+    const query = text(req.query.q)?.trim() ?? '';
+    if (query.length < 2 || query.length > 80) throw { status: 400, message: 'Nhập từ 2 đến 80 ký tự để gợi ý tên đường' };
+    res.status(200).json({ success: true, data: await suggestStreets(query, req.user?.role) });
   });
 
   /** GET /api/v1/apartments/search/missing-count — số căn còn thiếu thông tin theo quyền xem (Story 21.4) */

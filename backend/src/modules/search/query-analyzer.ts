@@ -1,7 +1,7 @@
 import { REAL_ESTATE_SLANG_RULES, buildDiacriticRegex } from './slang.dictionary.js';
 import { consumeDistrict } from './district.js';
 import { LANDMARKS } from './landmarks.data.js';
-import { toSearchTokens, consumePhrase, meaningfulWords } from './text-tokens.js';
+import { toSearchTokens, consumePhrase, findPhrase, meaningfulWords } from './text-tokens.js';
 
 export interface IAnalyzedQuery {
   expandedConditions: any[];
@@ -11,7 +11,7 @@ export interface IAnalyzedQuery {
 
 // Các trường văn bản dùng để khớp từ khóa tự do
 const WARD_LIKE_ZONES = ['Mỹ An', 'Khuê Mỹ', 'An Hải', 'Hòa Xuân'];
-const KEYWORD_FIELDS = ['title', 'description', 'location.address', 'location.ward', 'location.district', 'location.buildingName']; // + tên tòa nhà (Story 15.7)
+const KEYWORD_FIELDS = ['title', 'description', 'location.street', 'location.address', 'location.ward', 'location.district', 'location.buildingName']; // + tên tòa nhà (Story 15.7), tên đường (Story 25.2)
 const WORD_START = `(?:^|[\\s,.;:!?()/'"-])`;
 const WORD_END = `(?=$|[\\s,.;:!?()/'"-])`;
 
@@ -27,7 +27,10 @@ export class QueryAnalyzer {
     const conditions: any[] = [];
     // Story 8.4: tên khu vực khách hay dùng mà không phải quận ("mỹ an", "an hải") → lọc theo khu vực;
     // căn chưa gán khu vực vẫn khớp theo chữ trong địa chỉ/phường. Phải bóc TRƯỚC quận vì "an hải" ≠ quận nào.
-    const zone = consumePhrase(tokens, WARD_LIKE_ZONES);
+    // Story 25.2: tên khu + số ("Mỹ An 10", "An Hải 5") là TÊN ĐƯỜNG → để thành từ khóa thường, không lọc cả khu
+    const zoneAt = WARD_LIKE_ZONES.map((name) => findPhrase(tokens, name)).find(Boolean);
+    const numberedStreet = zoneAt && /^\d+$/.test(tokens[zoneAt[0] + zoneAt[1]] || '');
+    const zone = numberedStreet ? null : consumePhrase(tokens, WARD_LIKE_ZONES);
     if (zone) {
       const rx = new RegExp(buildDiacriticRegex(zone), 'i');
       conditions.push({ $or: [{ 'location.zone': zone }, ...KEYWORD_FIELDS.map((field) => ({ [field]: rx }))] });
@@ -51,7 +54,7 @@ export class QueryAnalyzer {
     // Điểm mốc đã được tìm theo bán kính GPS → bỏ khỏi từ khóa để không lọc trùng theo chữ
     for (const lm of LANDMARKS) consumePhrase(tokens, [lm.shortName, ...lm.aliases]);
 
-    const words = meaningfulWords(tokens.filter(Boolean));
+    const words = meaningfulWords(tokens); // Giữ chỗ trống của từ đã bóc → biết số / từ đệm có đứng sau tên riêng không (Story 25.2)
     for (const word of words) {
       // Khớp nguyên từ ("an" không khớp "Thanh"); \b của regex không hiểu chữ có dấu nên tự định nghĩa ranh giới
       const rx = new RegExp(`${WORD_START}${buildDiacriticRegex(word)}${WORD_END}`, 'i');

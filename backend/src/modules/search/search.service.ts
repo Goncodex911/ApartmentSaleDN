@@ -4,6 +4,7 @@ import { QueryAnalyzer } from './query-analyzer.js';
 import { GeocodingService, IResolvedLocation } from './geocoding.service.js';
 import { FilterBuilder } from './filter.builder.js';
 import { NaturalSearchService } from './natural-search.service.js';
+import { getKnownStreets, matchStreet, streetCondition } from './street-match.js';
 
 export interface ISearchOptions {
   q?: string;
@@ -57,10 +58,14 @@ export class SearchService {
    * Bước 1–3 dùng chung cho danh sách và bản đồ (Story 11.2): bóc tiếng lóng, nhận diện điểm mốc / toạ độ,
    * dựng điều kiện lọc MongoDB.
    */
-  public static buildContext(options: ISearchOptions) {
+  public static async buildContext(options: ISearchOptions) {
     // Story 15.4: "gần Cầu Rồng 2km" → bán kính 2km; bỏ cụm km khỏi từ khóa (trước đây "2km" thành từ bắt buộc → 0 kết quả)
     const kmMatch = (options.q || '').match(KM_IN_QUERY);
-    const queryRaw = (options.q || '').replace(KM_IN_QUERY, ' ').replace(/\s+/g, ' ').trim();
+    const typed = (options.q || '').replace(KM_IN_QUERY, ' ').replace(/\s+/g, ' ').trim();
+    // Story 25.1: câu gõ chứa tên đường có trong kho → lọc đúng đường đó (giữ số, không hiểu nhầm thành quận / khu / điểm mốc);
+    // chỉ phần chữ còn lại mới đi qua bộ phân tích từ khóa như cũ
+    const streetHit = typed ? matchStreet(typed, await getKnownStreets()) : null;
+    const queryRaw = streetHit ? streetHit.rest : typed;
     const radiusFromText = kmMatch ? Math.min(MAX_RADIUS_KM, Math.max(MIN_RADIUS_KM, parseFloat(kmMatch[1].replace(',', '.')))) : undefined;
     // 1. Bóc tách tiếng lóng, từ đồng nghĩa & lỗi chính tả
     const { expandedConditions, recognizedDistrict } = QueryAnalyzer.analyze(queryRaw);
@@ -78,7 +83,8 @@ export class SearchService {
 
     // 3. Xây dựng điều kiện lọc bằng FilterBuilder
     const filter = FilterBuilder.build(options, recognizedDistrict, expandedConditions, resolvedLandmark);
-    return { queryRaw, recognizedDistrict, resolvedLandmark, radiusKm, filter };
+    if (streetHit) (filter.$and ||= []).push(streetCondition(streetHit.street));
+    return { queryRaw: typed, street: streetHit?.street, recognizedDistrict, resolvedLandmark, radiusKm, filter };
   }
 
   public static async search(options: ISearchOptions) {
@@ -86,7 +92,7 @@ export class SearchService {
     const page = Math.max(1, Number(options.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(options.limit) || 12));
     const skip = (page - 1) * limit;
-    const { queryRaw, recognizedDistrict, resolvedLandmark, radiusKm, filter } = this.buildContext(options);
+    const { queryRaw, street, recognizedDistrict, resolvedLandmark, radiusKm, filter } = await this.buildContext(options);
 
     let items: any[] = [];
     let total = 0;
@@ -139,6 +145,7 @@ export class SearchService {
       pagination: { total, page, limit, totalPages: Math.ceil(total / limit) || 1 },
       meta: {
         query: queryRaw,
+        street, // Story 25.1: tên đường đã nhận diện → giao diện hiện chip "Đường …"
         recognizedDistrict,
         landmark: resolvedLandmark ? { name: resolvedLandmark.name, coordinates: resolvedLandmark.coordinates, radiusKm } : null,
         latencyMs: Date.now() - startTime,
@@ -153,12 +160,15 @@ export class SearchService {
   /** Câu tự nhiên → tiêu chí tìm kiếm (dùng chung cho danh sách và ghim bản đồ — Story 19.7) */
   public static async naturalOptions(rawQuery: string, options: ISearchOptions) {
     const analysis = await NaturalSearchService.analyze(rawQuery);
+    const streetHit = matchStreet(rawQuery, await getKnownStreets());
+    // Story 25.1: câu có tên đường trong kho → bỏ quận / điểm mốc AI đoán từ chính tên đường ("Mỹ Khê 3" ≠ gần Biển Mỹ Khê)
+    const { district, landmark, ...extracted } = analysis.extracted;
     const searchOptions: ISearchOptions = {
       ...options,
-      ...analysis.extracted,
+      ...(streetHit ? extracted : analysis.extracted),
       userRole: options.userRole, // Đặt sau cùng: kết quả AI không bao giờ được ghi đè quyền người dùng
-      // Giữ các từ khóa có nghĩa chưa được bóc thành tiêu chí (VD tên phường "Mỹ An", tên đường) → vẫn lọc theo chữ
-      q: QueryAnalyzer.analyze(rawQuery).cleanedQuery || undefined,
+      // Giữ các từ khóa có nghĩa chưa được bóc thành tiêu chí (VD tên phường "Mỹ An", tên đường nguyên cụm) → vẫn lọc theo chữ
+      q: [streetHit?.street, QueryAnalyzer.analyze(streetHit ? streetHit.rest : rawQuery).cleanedQuery].filter(Boolean).join(' ') || undefined,
     };
     return { analysis, searchOptions };
   }
@@ -257,7 +267,7 @@ export class SearchService {
           index: 'default',
           text: {
             query: q,
-            path: ['title', 'description', 'location.address', 'location.district', 'location.buildingName'],
+            path: ['title', 'description', 'location.street', 'location.address', 'location.district', 'location.buildingName'],
             fuzzy: { maxEdits: 1, prefixLength: 1 },
           },
         },

@@ -15,6 +15,7 @@
     "audit-street-dedup": "tsx src/scripts/audit-street-dedup.ts",
     "audit-unit-merge": "tsx src/scripts/audit-unit-merge.ts",
     "audit-map-links": "tsx src/scripts/audit-map-links.ts",
+    "audit-street-search": "tsx src/scripts/audit-street-search.ts",
     "test": "vitest run"
   },
   "dependencies": {

@@ -60,6 +60,19 @@ export interface MapPin {
 }
 
 // Story 20.4: kết quả ô tìm địa chỉ trên bản đồ đặt vị trí
+// Story 25.6: biểu đồ giá trong Bộ lọc (30 cột × 1 triệu, cột cuối = từ 29 triệu trở lên)
+export interface PriceStats {
+  count: number;
+  average: number;
+  bucketSize: number;
+  buckets: number[];
+}
+
+export interface StreetSuggestion {
+  street: string;
+  count: number;
+}
+
 export interface GeoPlace {
   label: string;
   detail?: string;
@@ -220,6 +233,13 @@ export const apartmentApi = {
   // Story 11.2: ghim bản đồ theo cùng bộ lọc (tối đa 500 căn, dữ liệu nhẹ)
   // natural: hiểu câu tự nhiên như danh sách (Story 19.7) — route riêng có giới hạn tần suất vì gọi Gemini
   getMissingCount: async (): Promise<MissingCount> => (await apiClient.get('/apartments/search/missing-count')).data.data,
+
+  getPriceStats: async (params: Record<string, unknown>, signal: AbortSignal): Promise<PriceStats> =>
+    (await apiClient.get('/apartments/search/price-stats', { params, signal })).data.data,
+
+  // Story 25.3: gợi ý tên đường có trong kho (chỉ tên + số căn được xem)
+  suggestStreets: async (q: string, signal: AbortSignal): Promise<StreetSuggestion[]> =>
+    (await apiClient.get('/apartments/search/streets', { params: { q }, signal })).data.data,
 
   suggestGeo: async (q: string, signal: AbortSignal, kind?: 'street'): Promise<GeoPlace[]> =>
     (await apiClient.get('/apartments/search/geo/suggest', { params: { q, kind }, signal })).data.data,

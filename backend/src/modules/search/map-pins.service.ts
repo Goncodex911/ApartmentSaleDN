@@ -10,7 +10,7 @@ const EARTH_RADIUS_KM = 6378.1;
  * Không trả SĐT / ghi chú chủ nhà; quyền xem căn RENTED theo vai trò giống danh sách (buildStatusFilter trong FilterBuilder).
  */
 export async function findMapPins(options: ISearchOptions) {
-  const { filter, resolvedLandmark, radiusKm } = SearchService.buildContext(options);
+  const { filter, resolvedLandmark, radiusKm } = await SearchService.buildContext(options);
   const { bbox } = options;
   // Story 15.3: tìm theo khung nhìn thay cho bán kính điểm mốc. $box tính phẳng — sai số không đáng kể trong 1 thành phố
   const byLandmark = !bbox && resolvedLandmark && radiusKm ? { center: resolvedLandmark, radiusKm } : null;
