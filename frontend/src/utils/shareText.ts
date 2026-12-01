@@ -3,7 +3,7 @@ import { User } from '../api/authApi.js';
 import { propertyTypeLabel } from './danang.js';
 import { zoneText } from './apartmentLabels.js';
 import { amenityLabels } from './amenities.js';
-import { headlineEn, placeEn, toAscii } from './listingEn.js';
+import { titleEn, placeEn, toAscii } from './listingEn.js';
 import { Lang } from './shareLang.js';
 
 export type ShareContact = Pick<User, 'name' | 'phone' | 'zaloPhone' | 'paymentTerms' | 'zaloGroupLink' | 'whatsappGroupLink'>;
@@ -88,7 +88,8 @@ export function buildShareText(apartment: Apartment, ctv: ShareContact, lang: La
   const contactPhone = lang === 'en' ? `+84${phone.replace(/\D/g, '').replace(/^(84|0)/, '')}` : phone;
 
   return [
-    lang === 'en' ? headlineEn(apartment) : stripPhoneNumbers(apartment.title),
+    // Giữ tiêu đề trong hệ thống (tiếng Anh) — Quản lý / CTV yêu cầu 02/12/2026; tiêu đề tiếng Việt thì tự sinh tiêu đề tiếng Anh
+    stripPhoneNumbers(lang === 'en' ? titleEn(apartment) : apartment.title),
     ...rows.map((value, i) => (value ? `${NUMBERS[i]} ${labels[i]}: ${value}` : '')),
     conditions.length ? `${NUMBERS[8]} ${L.other}\n${conditions.join('\n')}` : '',
     `${NUMBERS[9]} ${L.contact} ${contactPhone} ${CONTACT_APPS}`,

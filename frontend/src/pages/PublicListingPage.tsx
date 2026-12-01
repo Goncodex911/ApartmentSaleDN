@@ -13,7 +13,7 @@ import { usePublicLang } from '../hooks/usePublicLang.js';
 import { LivingCostEstimator } from '../components/public/LivingCostEstimator.js';
 import { PUBLIC_COPY } from '../utils/publicCopy.js';
 import { Lang } from '../utils/shareLang.js';
-import { headlineEn, addressEn, formatVndEn, feesEn, amenitiesEn, bedroomsEn, FURNISHING_EN, minStayEn, dateEn } from '../utils/listingEn.js';
+import { titleEn, addressEn, formatVndEn, feesEn, amenitiesEn, bedroomsEn, FURNISHING_EN, minStayEn, dateEn } from '../utils/listingEn.js';
 import { NeighborhoodMap } from '../components/public/NeighborhoodMap.js';
 
 // Story 12.4: trình xem ảnh toàn màn hình tải riêng khi khách chạm ảnh
@@ -38,12 +38,12 @@ const LangSwitch: React.FC<{ lang: Lang; onChange: (lang: Lang) => void }> = ({ 
   </div>
 );
 
-/** Nội dung căn theo ngôn ngữ: tiếng Anh tự sinh từ dữ liệu (tiêu đề gốc do AI viết tiếng Việt). */
+/** Nội dung căn theo ngôn ngữ: tiếng Anh dựng từ dữ liệu; tiêu đề giữ nguyên nếu đã viết tiếng Anh. */
 function describe(listing: PublicListing, lang: Lang) {
   const { attributes, fees, location } = listing;
   if (lang === 'en') {
     return {
-      title: headlineEn(listing),
+      title: titleEn(listing), // Cùng tiêu đề với tin gửi khách
       place: addressEn(listing),
       price: formatVndEn(listing.price),
       fees: feesEn(listing),
