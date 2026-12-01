@@ -37,6 +37,21 @@ export const headlineEn = ({ attributes, ...listing }: Pick<ListingInfo, 'attrib
   return `${isStudio ? 'Studio' : `${attributes.bedrooms}BR ${type}`} for rent – ${placeEn(listing)}`;
 };
 
+// Từ tiếng Việt (sau khi tách dấu NFD): có đ hoặc dấu phụ / dấu thanh (ă â ê ô ơ ư, sắc huyền hỏi ngã nặng)
+const VIETNAMESE_WORD = /[đ\u0300-\u036f]/i;
+
+/**
+ * Tiêu đề gửi khách / trang khách bản tiếng Anh: GIỮ NGUYÊN tiêu đề trong hệ thống nếu tiêu đề viết tiếng Anh
+ * (VD "Brand-New 1BR apartment in Khue My"); bỏ dấu tên riêng cho khách nước ngoài dễ đọc.
+ * Tiêu đề tiếng Việt (quá nửa số từ có dấu, VD "Cho thuê căn 2PN Mỹ An") → tiêu đề tiếng Anh tự sinh như cũ.
+ */
+export const titleEn = (listing: Pick<ListingInfo, 'attributes' | 'location'> & { title?: string }) => {
+  const title = listing.title?.trim() || '';
+  const words = title.normalize('NFD').split(/\s+/).filter(Boolean);
+  const vietnamese = words.filter((word) => VIETNAMESE_WORD.test(word)).length;
+  return title && vietnamese * 2 <= words.length ? toAscii(title) : headlineEn(listing);
+};
+
 export const FURNISHING_EN: Record<Apartment['attributes']['furnishing'], string> = {
   FULL: 'Fully furnished',
   BASIC: 'Basic furniture',
