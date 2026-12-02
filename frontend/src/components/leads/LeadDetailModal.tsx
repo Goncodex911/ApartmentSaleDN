@@ -3,11 +3,13 @@ import { Lead, LeadStage, leadApi } from '../../api/leadApi.js';
 import { LEAD_STAGES, STAGES_NEED_INPUT, summarizeRequirements, formatDateTime } from './leadStages.js';
 import { LeadMatchesSection } from './LeadMatchesSection.js';
 import { DepositApartmentPicker, DepositChoice } from './DepositApartmentPicker.js';
-import { Phone, MessageCircle, Trash2, Send } from 'lucide-react';
+import { AppointmentFields, appointmentDraftFrom, appointmentPayload } from './AppointmentFields.js';
+import { Phone, MessageCircle, Trash2, Send, Pencil, CalendarClock } from 'lucide-react';
 import { BottomSheet } from '../layout/BottomSheet.js';
 import { Button } from '../ui/Button.js';
 import { Input } from '../ui/Input.js';
 import { useConfirm } from '../layout/ConfirmProvider.js';
+import { useApp } from '../layout/AppShell.js';
 
 interface LeadDetailModalProps {
   lead: Lead;
@@ -15,12 +17,14 @@ interface LeadDetailModalProps {
   onClose: () => void;
   onUpdated: (lead: Lead) => void;
   onDeleted: (leadId: string) => void;
+  onEdit: () => void; // Story 27.1: mở form sửa tên, SĐT, nhu cầu
 }
 
 // Chi tiết khách: chuyển giai đoạn 1 chạm + ghi chú nhanh (Story 6.1 - AC2, AC3)
-export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ lead, pendingStage, onClose, onUpdated, onDeleted }) => {
+export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ lead, pendingStage, onClose, onUpdated, onDeleted, onEdit }) => {
   const [targetStage, setTargetStage] = useState<LeadStage | null>(pendingStage ?? null);
-  const [viewingAt, setViewingAt] = useState('');
+  const defaultOffsets = useApp().user?.reminderPreferences?.defaultOffsets; // Story 27.5: mốc nhắc mặc định cá nhân
+  const [appointment, setAppointment] = useState(() => appointmentDraftFrom(lead, defaultOffsets));
   const [lostReason, setLostReason] = useState('');
   const [deposit, setDeposit] = useState<DepositChoice>();
   const [note, setNote] = useState('');
@@ -44,7 +48,7 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ lead, pendingS
     run(async () => {
       const updated = await leadApi.changeStage(lead._id, {
         stage,
-        viewingAt: stage === 'VIEWING' && viewingAt ? new Date(viewingAt).toISOString() : undefined,
+        ...(stage === 'VIEWING' ? appointmentPayload(appointment) : {}),
         lostReason: stage === 'LOST' ? lostReason.trim() : undefined,
         depositedApartmentId: stage === 'DEPOSITED' && deposit ? deposit : undefined,
       });
@@ -53,7 +57,8 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ lead, pendingS
     });
 
   const handleStageClick = (stage: LeadStage) => {
-    if (stage === lead.stage) return;
+    if (stage === lead.stage && stage !== 'VIEWING') return; // Bấm lại "Hẹn xem" = đổi lịch hẹn (Story 27.1)
+    if (stage === 'VIEWING') setAppointment(appointmentDraftFrom(lead, defaultOffsets));
     if (STAGES_NEED_INPUT.includes(stage)) setTargetStage(stage);
     else changeStage(stage);
   };
@@ -64,6 +69,8 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ lead, pendingS
       setNote('');
     });
 
+  const finishAppointment = () => run(async () => onUpdated(await leadApi.appointmentAction(lead._id, 'done')));
+
   const deleteLead = async () => {
     if (!(await confirm({ title: `Xóa khách "${lead.name}"?`, description: 'Không thể hoàn tác.', confirmText: 'Xóa khách', tone: 'danger' }))) return;
     run(async () => {
@@ -73,13 +80,28 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ lead, pendingS
   };
 
   const summary = summarizeRequirements(lead.requirements);
-  const canConfirm = targetStage === 'VIEWING' ? !!viewingAt : targetStage === 'DEPOSITED' ? deposit !== undefined : !!lostReason.trim();
+  const canConfirm = targetStage === 'VIEWING' ? !!appointment.viewingAt : targetStage === 'DEPOSITED' ? deposit !== undefined : !!lostReason.trim();
 
   return (
     // Story 12.3: bảng trượt dùng chung — mở 50%, kéo lên 90% để xem hết ghi chú / căn phù hợp
     <BottomSheet title={lead.name} onClose={onClose} snapPoints={[0.5, 0.9]} showClose wide expanded={!!targetStage}>
       <div className="space-y-4 text-sm">
-        {summary && <p className="text-sm text-slate-600">{summary}</p>}
+        <div className="flex items-start gap-2">
+          <p className="flex-1 text-sm text-slate-600">{summary}</p>
+          <Button size="sm" variant="outline" icon={Pencil} onClick={onEdit} className="shrink-0">Sửa thông tin</Button>
+        </div>
+
+        {lead.stage === 'VIEWING' && lead.viewingAt && lead.appointmentStatus !== 'DONE' && !targetStage && (
+          <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200">
+            <CalendarClock className="w-4 h-4 text-amber-700" aria-hidden />
+            <span className="flex-1 min-w-0 text-sm font-semibold text-amber-900">
+              Hẹn xem {formatDateTime(lead.viewingAt)}
+              {lead.viewingNote && <span className="block text-xs font-normal text-amber-800">{lead.viewingNote}</span>}
+            </span>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => handleStageClick('VIEWING')}>Đổi lịch</Button>
+            <Button size="sm" loading={busy} onClick={finishAppointment}>Đã xong</Button>
+          </div>
+        )}
 
         {lead.phone && (
           <div className="grid grid-cols-2 gap-2">
@@ -118,7 +140,7 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ lead, pendingS
           {targetStage && (
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
               {targetStage === 'VIEWING' ? (
-                <Input type="datetime-local" aria-label="Giờ hẹn xem phòng" value={viewingAt} onChange={(e) => setViewingAt(e.target.value)} />
+                <AppointmentFields leadId={lead._id} value={appointment} onChange={setAppointment} />
               ) : targetStage === 'DEPOSITED' ? (
                 <DepositApartmentPicker leadId={lead._id} value={deposit} onChange={setDeposit} />
               ) : (

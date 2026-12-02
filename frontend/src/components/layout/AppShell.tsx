@@ -24,6 +24,8 @@ import { TooltipProvider } from '@/components/shadcn/tooltip';
 // Story 19.11: hộp chỉ mở khi bấm (Hồ sơ, Nhập tin AI, Đăng tin) tải khi cần → bundle chính nhẹ hơn
 const ProfileModal = lazy(() => import('../profile/ProfileModal.js').then((m) => ({ default: m.ProfileModal })));
 const QuickPasteModal = lazy(() => import('../apartment/QuickPasteModal.js').then((m) => ({ default: m.QuickPasteModal })));
+// Story 27.5: hộp báo thức lịch hẹn — tải lười để không làm nặng bundle chính
+const AppointmentAlarmModal = lazy(() => import('../leads/AppointmentAlarmModal.js'));
 const ApartmentModal = lazy(() => import('../apartment/ApartmentModal.js').then((m) => ({ default: m.ApartmentModal })));
 
 interface AppContextValue {
@@ -106,6 +108,11 @@ export const AppShell: React.FC = () => {
           }}
         />
         {user && !panel && <InstallPrompt />}
+        {user && (
+          <Suspense fallback={null}>
+            <AppointmentAlarmModal preferences={user.reminderPreferences} />
+          </Suspense>
+        )}
         {user && !adminArea && (
           <BottomNav
             isManager={isManager}

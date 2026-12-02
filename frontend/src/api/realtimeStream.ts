@@ -19,6 +19,13 @@ export interface RealtimeMessage {
 
 // Sự kiện trình duyệt: các trang (Bảng hàng, Bản đồ, chi tiết căn) nghe để cập nhật 1 căn tại chỗ
 export const APARTMENT_REALTIME = 'apartment:realtime';
+// Story 27.4: nhắc lịch hẹn riêng của người đang đăng nhập → hộp báo thức (Story 27.5) nghe sự kiện này
+export const APPOINTMENT_REMINDER = 'appointment:reminder';
+export interface AppointmentReminderDetail {
+  leadId: string;
+  title: string;
+  body: string;
+}
 
 const STREAM_URL = `${API_BASE}/realtime/stream`; // Cùng địa chỉ với các API khác (proxy hoặc gọi thẳng backend)
 const MAX_BACKOFF_MS = 30_000;
@@ -58,6 +65,10 @@ export function connectRealtime(onMessage: (message: RealtimeMessage) => void): 
     }
     if (type === 'ready' || type === 'message' || !data) return;
     try {
+      if (type === 'appointment.reminder') {
+        window.dispatchEvent(new CustomEvent<AppointmentReminderDetail>(APPOINTMENT_REMINDER, { detail: JSON.parse(data) }));
+        return;
+      }
       onMessage({ type: type as RealtimeType, data: JSON.parse(data) });
     } catch {
       /* Bỏ qua khối hỏng, không làm đứt luồng */

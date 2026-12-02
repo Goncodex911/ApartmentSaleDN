@@ -1,5 +1,13 @@
 import { apiClient } from './client.js';
 
+// Cài đặt nhắc lịch hẹn cá nhân (Story 27.5)
+export interface ReminderPreferences {
+  telegram: boolean;
+  sound: boolean;
+  defaultOffsets: number[];
+  snoozeMinutes: 5 | 10 | 15;
+}
+
 export interface User {
   _id: string;
   name: string;
@@ -16,6 +24,7 @@ export interface User {
   whatsappGroupLink?: string;
   telegramChatId?: string; // Có giá trị = đã liên kết Telegram nhận thông báo (Story 6.2)
   mustChangePassword?: boolean; // Story 13.9: đang dùng mật khẩu tạm Admin cấp
+  reminderPreferences?: ReminderPreferences;
 }
 
 export const authApi = {

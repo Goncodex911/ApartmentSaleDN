@@ -3,6 +3,7 @@ import { User } from '../auth/user.model.js';
 import { forgetSession } from '../../middlewares/auth.js';
 import { AuditActor, AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
+import { WebPushService } from '../notifications/web-push.service.js';
 import { findTarget, userTarget } from './user.service.js';
 import { deviceOf } from '../../utils/user-agent.js';
 
@@ -48,6 +49,7 @@ export class SessionService {
     const user = await findTarget(userId);
     await User.updateOne({ _id: user._id }, { $set: { refreshSessions: [] }, $inc: { tokenVersion: 1 } });
     forgetSession(userId);
+    await WebPushService.removeAllForUser(userId); // Story 27.3: máy cũ thôi nhận thông báo đẩy
     AuditService.log(actor, 'REVOKE_ALL_SESSIONS', userTarget(user), { sessions: user.refreshSessions.length });
     this.notifyOwner(actor, userId, 'Quản trị viên đã đăng xuất tài khoản của bạn trên mọi thiết bị. Vui lòng đăng nhập lại.');
   }

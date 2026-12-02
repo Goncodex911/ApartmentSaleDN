@@ -8,8 +8,9 @@ import { Button } from '../ui/Button.js';
 import { fieldClass, Textarea } from '../ui/Input.js';
 
 interface LeadFormModalProps {
+  lead?: Lead; // Có = sửa thông tin khách (Story 27.1)
   onClose: () => void;
-  onCreated: (lead: Lead) => void;
+  onSaved: (lead: Lead) => void;
 }
 
 const inputClass = fieldClass; // Ô nhập chuẩn dùng chung (Story 12.1)
@@ -39,16 +40,18 @@ const Group: React.FC<{ label: string; children: React.ReactNode }> = ({ label, 
  * Thêm khách & nhu cầu tìm phòng (Story 6.1, nâng cấp Story 11.1): mặc định chỉ 5 nhóm chính
  * (tên, SĐT, khu vực, ngân sách, số phòng); tiện ích bắt buộc, loại hình, ngày dọn vào nằm trong "Thêm tiêu chí".
  */
-export const LeadFormModal: React.FC<LeadFormModalProps> = ({ onClose, onCreated }) => {
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [zones, setZones] = useState<string[]>([]);
-  const [budget, setBudget] = useState('');
-  const [currency, setCurrency] = useState<'VND' | 'USD'>('VND');
-  const [bedrooms, setBedrooms] = useState<number | undefined>();
-  const [amenities, setAmenities] = useState<LeadAmenity[]>([]);
-  const [propertyTypes, setPropertyTypes] = useState<string[]>([]);
-  const [moveInDate, setMoveInDate] = useState('');
+export const LeadFormModal: React.FC<LeadFormModalProps> = ({ lead, onClose, onSaved }) => {
+  const saved = lead?.requirements;
+  const [name, setName] = useState(lead?.name ?? '');
+  const [phone, setPhone] = useState(lead?.phone ?? '');
+  const [zones, setZones] = useState<string[]>(saved?.zones ?? []);
+  const [currency, setCurrency] = useState<'VND' | 'USD'>(saved?.budgetCurrency ?? 'VND');
+  // VNĐ hiển thị theo triệu như lúc nhập
+  const [budget, setBudget] = useState(saved?.maxBudget ? String(currency === 'VND' ? saved.maxBudget / 1_000_000 : saved.maxBudget) : '');
+  const [bedrooms, setBedrooms] = useState<number | undefined>(saved?.bedrooms);
+  const [amenities, setAmenities] = useState<LeadAmenity[]>(saved?.amenities ?? []);
+  const [propertyTypes, setPropertyTypes] = useState<string[]>(saved?.propertyTypes ?? []);
+  const [moveInDate, setMoveInDate] = useState(saved?.moveInDate ?? '');
   const [note, setNote] = useState('');
   const [showMore, setShowMore] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -63,7 +66,7 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ onClose, onCreated
       // VNĐ nhập theo triệu (7.5 → 7.500.000), USD nhập đúng số tiền
       const maxBudget = amount > 0 ? Math.round(currency === 'VND' ? amount * 1_000_000 : amount) : undefined;
       const requirements: Partial<LeadRequirements> = {
-        districts: [],
+        ...(lead ? {} : { districts: [] }), // Sửa khách: giữ khu vực gõ tay cũ
         zones,
         maxBudget,
         budgetCurrency: maxBudget ? currency : undefined,
@@ -72,9 +75,13 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ onClose, onCreated
         propertyTypes,
         moveInDate: moveInDate || undefined,
       };
-      onCreated(await leadApi.create({ name: name.trim(), phone: phone.trim() || undefined, requirements, note: note.trim() || undefined }));
+      onSaved(
+        lead
+          ? await leadApi.update(lead._id, { name: name.trim(), phone: phone.trim(), requirements })
+          : await leadApi.create({ name: name.trim(), phone: phone.trim() || undefined, requirements, note: note.trim() || undefined })
+      );
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Không thêm được khách, vui lòng thử lại');
+      setError(err.response?.data?.message || 'Không lưu được khách, vui lòng thử lại');
     } finally {
       setSaving(false);
     }
@@ -83,7 +90,7 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ onClose, onCreated
   return (
     // Story 12.3: bảng trượt dùng chung; nút Lưu ghim đáy nằm ngoài <form> nên gắn qua thuộc tính form="lead-form"
     <BottomSheet
-      title="Thêm khách hàng"
+      title={lead ? 'Sửa thông tin khách' : 'Thêm khách hàng'}
       onClose={onClose}
       snapPoints={[0.9]}
       showClose
@@ -155,7 +162,7 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ onClose, onCreated
                 <span className="text-xs font-semibold text-slate-600">Ngày dự kiến dọn vào</span>
                 <input type="date" value={moveInDate} onChange={(e) => setMoveInDate(e.target.value)} className={inputClass} />
               </label>
-              <Textarea rows={2} aria-label="Ghi chú đầu tiên" placeholder="Ghi chú đầu tiên" value={note} onChange={(e) => setNote(e.target.value)} />
+              {!lead && <Textarea rows={2} aria-label="Ghi chú đầu tiên" placeholder="Ghi chú đầu tiên" value={note} onChange={(e) => setNote(e.target.value)} />}
             </div>
           )}
         </div>

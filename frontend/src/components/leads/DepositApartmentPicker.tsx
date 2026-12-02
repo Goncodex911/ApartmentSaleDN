@@ -10,7 +10,21 @@ export type DepositChoice = string | undefined;
  * Story 14.8: khách đặt cọc → CTV chọn căn đã cọc trong danh sách căn phù hợp (Story 11.1).
  * Chọn căn → Quản lý nhận thông báo xác nhận; trạng thái căn không tự đổi.
  */
-export const DepositApartmentPicker: React.FC<{ leadId: string; value: DepositChoice; onChange: (value: string) => void }> = ({ leadId, value, onChange }) => {
+interface PickerProps {
+  leadId: string;
+  value: DepositChoice;
+  onChange: (value: string) => void;
+  prompt?: string; // Story 27.1: dùng lại để chọn căn hẹn xem
+  noneDetail?: string;
+}
+
+export const DepositApartmentPicker: React.FC<PickerProps> = ({
+  leadId,
+  value,
+  onChange,
+  prompt = 'Khách đã cọc căn nào? Quản lý sẽ nhận thông báo để xác nhận.',
+  noneDetail = 'Chỉ chuyển giai đoạn, không báo Quản lý',
+}) => {
   const [matches, setMatches] = useState<LeadMatchedApartment[] | null>(null);
   const [failed, setFailed] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -54,7 +68,7 @@ export const DepositApartmentPicker: React.FC<{ leadId: string; value: DepositCh
 
   return (
     <div ref={rootRef} className="space-y-2 scroll-mb-4" aria-busy={!matches && !failed}>
-      <p id="deposit-picker-label" className="text-xs font-semibold text-slate-700">Khách đã cọc căn nào? Quản lý sẽ nhận thông báo để xác nhận.</p>
+      <p id="deposit-picker-label" className="text-xs font-semibold text-slate-700">{prompt}</p>
       <div role="radiogroup" aria-labelledby="deposit-picker-label" className="space-y-1.5 max-h-64 overflow-y-auto">
         {!matches && !failed && [0, 1].map((key) => <div key={key} className="skeleton h-14 rounded-xl" />)}
         {failed && (
@@ -65,7 +79,7 @@ export const DepositApartmentPicker: React.FC<{ leadId: string; value: DepositCh
         )}
         {matches?.length === 0 && <p className="px-1 text-xs text-slate-600">Chưa có căn phù hợp — chọn "Không chọn căn" và ghi chú căn khách cọc.</p>}
         {matches?.map(({ apartment }) => option(apartment._id, apartment.title, formatVnd(apartment.price)))}
-        {option('', 'Không chọn căn', 'Chỉ chuyển giai đoạn, không báo Quản lý')}
+        {option('', 'Không chọn căn', noneDetail)}
       </div>
     </div>
   );

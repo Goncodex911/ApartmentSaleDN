@@ -1,5 +1,16 @@
 import { Schema, model, Document, Types } from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { DEFAULT_REMINDER_OFFSETS, REMINDER_OFFSETS } from '../leads/lead.model.js';
+
+// Cài đặt nhắc lịch hẹn cá nhân (Story 27.5)
+export const SNOOZE_CHOICES = [5, 10, 15] as const;
+export interface IReminderPreferences {
+  telegram: boolean;
+  sound: boolean;
+  defaultOffsets: number[];
+  snoozeMinutes: number;
+}
+export const DEFAULT_REMINDER_PREFERENCES: IReminderPreferences = { telegram: true, sound: true, defaultOffsets: DEFAULT_REMINDER_OFFSETS, snoozeMinutes: 10 };
 
 export interface ITelegramUserbotSession {
   encryptedString: string;
@@ -33,6 +44,7 @@ export interface IUser extends Document {
   whatsappGroupLink?: string;
   // Liên kết Telegram nhận thông báo khách mới / ghép căn (Story 6.2 - AC5)
   telegramChatId?: string;
+  reminderPreferences?: IReminderPreferences;
   telegramLinkCode?: string;
   telegramLinkExpiresAt?: Date;
   // Story CE-01: Phiên kết nối Telegram MTProto cá nhân (Userbot cào tin & đón tin thời gian thực)
@@ -77,6 +89,12 @@ const userSchema = new Schema<IUser>(
     zaloGroupLink: { type: String, trim: true },
     whatsappGroupLink: { type: String, trim: true },
     telegramChatId: { type: String },
+    reminderPreferences: {
+      telegram: { type: Boolean, default: true },
+      sound: { type: Boolean, default: true },
+      defaultOffsets: { type: [Number], enum: REMINDER_OFFSETS, default: () => [...DEFAULT_REMINDER_OFFSETS] },
+      snoozeMinutes: { type: Number, enum: SNOOZE_CHOICES, default: 10 },
+    },
     telegramLinkCode: { type: String, index: { sparse: true } },
     telegramLinkExpiresAt: { type: Date },
     tokenVersion: { type: Number, default: 0 },

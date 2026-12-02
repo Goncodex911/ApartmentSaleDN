@@ -13,6 +13,7 @@ router.get('/:id/matches/:apartmentId', LeadController.matchScore);
 router.post('/', LeadController.create);
 router.patch('/:id', LeadController.update);
 router.patch('/:id/stage', LeadController.changeStage);
+router.patch('/:id/appointment-action', LeadController.appointmentAction);
 router.post('/:id/notes', LeadController.addNote);
 router.delete('/:id', LeadController.delete);
 

@@ -5,11 +5,13 @@ import { TelegramService } from './modules/ingestion/telegram.service.js';
 import { TelegramUserbotService } from './modules/ingestion/telegram-userbot.service.js';
 import { TelegramHarvestService } from './modules/ingestion/telegram-harvest.service.js';
 import { sanitize } from './modules/health/service-health.js';
+import { startAppointmentReminders } from './modules/leads/appointment-reminder.service.js';
 
 const PORT = process.env.PORT || 5000;
 
 async function startServer() {
   await connectDB();
+  let stopReminders = () => {};
   const server = app.listen(PORT, () => {
     console.log(`[Server] Máy chủ đang chạy tại http://localhost:${PORT}`);
     // Khởi động bot Telegram nếu có token cấu hình
@@ -19,6 +21,7 @@ async function startServer() {
     setTimeout(() => {
       TelegramHarvestService.resumeListeners().catch((err) => console.error('[Telegram] Không bật lại được bộ đón tin:', err?.message));
     }, 45_000).unref();
+    stopReminders = startAppointmentReminders(); // Story 27.4: quét nhắc lịch hẹn mỗi phút
     // Dọn ảnh tin CTV (Story 8.6) + nhắc tái ký (Story 11.5) chạy theo ngày ở modules/jobs/daily-jobs.ts
   });
 
@@ -31,6 +34,7 @@ async function startServer() {
     // Kết nối SSE (Story 11.4) giữ server.close chờ mãi → sau 10 giây thoát luôn
     setTimeout(() => process.exit(exitCode), 10_000).unref();
     TelegramService.stop();
+    stopReminders();
     // Đóng kết nối Telegram cá nhân trước khi bản mới (deploy) mở lại bằng cùng phiên → tránh Telegram thu hồi phiên
     await TelegramUserbotService.disconnectAll().catch(() => undefined);
     server.close(() => {

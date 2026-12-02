@@ -10,6 +10,12 @@ export const MAX_NOTES_PER_LEAD = 200;
 export const LEAD_AMENITIES = ['pool', 'allowPets', 'privateWasher', 'elevator'] as const;
 export type LeadAmenity = (typeof LEAD_AMENITIES)[number];
 
+// Lịch hẹn xem phòng & báo thức (Story 27.1)
+export const APPOINTMENT_STATUSES = ['UPCOMING', 'ACKNOWLEDGED', 'SNOOZED', 'DONE'] as const;
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
+export const REMINDER_OFFSETS = [0, 5, 10, 15, 30, 60, 120, 1440] as const; // Phút trước giờ hẹn
+export const DEFAULT_REMINDER_OFFSETS = [30, 10];
+
 export interface ILeadRequirements {
   districts: string[]; // Khu vực gõ tay (khách cũ, chat AI) — vẫn dùng khi ghép
   zones?: string[]; // Khu vực theo danh sách ZONES (Story 11.1)
@@ -38,6 +44,12 @@ export interface ILead extends Document {
   source: 'MANUAL' | 'AI_CHAT';
   stage: LeadStage;
   viewingAt?: Date;
+  viewingApartmentId?: Types.ObjectId;
+  viewingNote?: string;
+  reminderOffsets: number[];
+  remindedOffsets: number[]; // Mốc đã nhắc → bộ quét không gửi trùng (Story 27.4)
+  appointmentStatus?: AppointmentStatus;
+  snoozeUntil?: Date;
   lostReason?: string;
   depositedApartmentId?: Types.ObjectId;
   requirements: ILeadRequirements;
@@ -55,6 +67,12 @@ const leadSchema = new Schema<ILead>(
     source: { type: String, enum: ['MANUAL', 'AI_CHAT'], default: 'MANUAL' },
     stage: { type: String, enum: LEAD_STAGES, default: 'NEW' },
     viewingAt: { type: Date },
+    viewingApartmentId: { type: Schema.Types.ObjectId, ref: 'Apartment' },
+    viewingNote: { type: String, trim: true, maxlength: 300 },
+    reminderOffsets: { type: [Number], enum: REMINDER_OFFSETS, default: () => [...DEFAULT_REMINDER_OFFSETS] },
+    remindedOffsets: { type: [Number], default: [] },
+    appointmentStatus: { type: String, enum: APPOINTMENT_STATUSES },
+    snoozeUntil: { type: Date },
     lostReason: { type: String, trim: true },
     depositedApartmentId: { type: Schema.Types.ObjectId, ref: 'Apartment' },
     requirements: {
@@ -83,6 +101,9 @@ const leadSchema = new Schema<ILead>(
 
 leadSchema.index({ ctvId: 1, lastActivityAt: -1 });
 leadSchema.index({ stage: 1 }); // So khớp căn mới với khách đang mở (Story 6.3)
+// Bộ quét nhắc lịch mỗi phút (Story 27.4)
+leadSchema.index({ appointmentStatus: 1, viewingAt: 1 });
+leadSchema.index({ appointmentStatus: 1, snoozeUntil: 1 });
 
 /** Thêm ghi chú mới lên đầu danh sách, chỉ giữ MAX_NOTES_PER_LEAD ghi chú gần nhất. */
 export function pushLeadNote(lead: ILead, content: string, isSystem = false): void {
