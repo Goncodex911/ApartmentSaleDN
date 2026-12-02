@@ -2,16 +2,20 @@ import React from 'react';
 import { Lead } from '../../api/leadApi.js';
 import { summarizeRequirements, formatDateTime } from './leadStages.js';
 import { Phone, Bot, CalendarClock, MessageSquareText } from 'lucide-react';
+import { countdownText, hasOpenAppointment, minutesUntil } from '../../utils/appointments.js';
 
 interface LeadCardProps {
   lead: Lead;
+  now: number;
   onOpen: (lead: Lead) => void;
   onDragStart: (leadId: string) => void;
 }
 
 // Thẻ khách: chạm để mở chi tiết (điện thoại), kéo-thả sang cột khác (máy tính, HTML5 Drag & Drop)
-export const LeadCard: React.FC<LeadCardProps> = ({ lead, onOpen, onDragStart }) => {
+export const LeadCard: React.FC<LeadCardProps> = ({ lead, now, onOpen, onDragStart }) => {
   const summary = summarizeRequirements(lead.requirements);
+  // Story 27.2 AC4: còn ≤ 60 phút → hổ phách "Còn 25 phút"; quá giờ chưa xong → đỏ "Quá giờ hẹn"
+  const minutesLeft = hasOpenAppointment(lead) ? minutesUntil(lead.viewingAt!, now) : null;
   const latestNote = lead.notes[0];
 
   return (
@@ -48,6 +52,10 @@ export const LeadCard: React.FC<LeadCardProps> = ({ lead, onOpen, onDragStart })
       {lead.stage === 'VIEWING' && lead.viewingAt && (
         <p className="flex items-center gap-1 text-xs font-semibold text-amber-700">
           <CalendarClock className="w-3.5 h-3.5" /> {formatDateTime(lead.viewingAt)}
+          {minutesLeft !== null && minutesLeft < 0 && <span className="ml-1 px-1.5 rounded bg-rose-100 text-rose-700">Quá giờ hẹn</span>}
+          {minutesLeft !== null && minutesLeft >= 0 && minutesLeft <= 60 && (
+            <span className="ml-1 px-1.5 rounded bg-amber-100 text-amber-800">{countdownText(lead.viewingAt, now)}</span>
+          )}
         </p>
       )}
       {lead.stage === 'LOST' && lead.lostReason && <p className="text-xs text-slate-500 italic line-clamp-1">{lead.lostReason}</p>}

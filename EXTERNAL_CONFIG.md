@@ -26,6 +26,7 @@ Tài liệu này tổng hợp toàn bộ các dịch vụ bên ngoài, API Key v
 | **[COVER-EPIC](file:///d:/CODE/AppartmentSaleProject/docs/stories/coverEpic.md)** | Telegram MTProto Client (API ID & Hash) | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` | 📝 **Cần lấy API ID/Hash miễn phí từ Telegram (Xem mục 11)** |
 | **[EPIC-18](file:///d:/CODE/AppartmentSaleProject/docs/stories/EPIC_18_RELIABLE_TELEGRAM_ACCOUNT_LINKING.md)** | Liên Kết Tài Khoản Telegram Ổn Định (OTP đúng kênh, QR máy tính, chuyển tiếp cho Bot) | Tái sử dụng `TELEGRAM_API_ID/HASH`, `TELEGRAM_BOT_TOKEN`, `JWT_SECRET` — **không thêm biến mới**; gói frontend `qrcode` (miễn phí) | ✅ **Đã triển khai — chờ kiểm thử thiết bị thật (Story 18.7, mục 11.7)** |
 | **[EPIC-19](file:///d:/CODE/AppartmentSaleProject/docs/stories/EPIC_19_QA_AUDIT_FIXES.md)** | Khắc Phục Kết Quả QA Audit (link chia sẻ, Telegram, Map QA, khử trùng, bảo mật vận hành) | **Không thêm biến bắt buộc.** Kiểm tra `TRUST_PROXY`, `USD_VND_RATE`, header CSP, gói CARTO; deploy lại Netlify khi có credit; gói dev `vitest` | 📝 **Chờ triển khai (Xem mục 12)** |
+| **[EPIC-27](file:///d:/CODE/AppartmentSaleProject/docs/stories/EPIC_27_LEAD_APPOINTMENT_ALARMS.md)** | Nhắc lịch hẹn: Web Push (gói `web-push`, 0 VND), Telegram Bot có sẵn | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (không bắt buộc) | 📝 **Tạo khóa VAPID và điền trên Render (Xem mục 14)** |
 | **[CE-03](file:///d:/CODE/AppartmentSaleProject/docs/stories/coverEpic.md)** | Khắc phục trùng nhầm đường đánh số (Mỹ An 22 ↔ Mỹ An) | **Không thêm biến.** Chạy 1 lần `npm run audit-street-dedup` sau deploy | 📝 **Xem mục 13** |
 
 ---
@@ -524,3 +525,26 @@ CE-03 chỉ sửa code, **không thêm biến môi trường**. Sau khi deploy, 
 Phát hiện bằng cách tìm trong nội dung tin gốc tên đường **cùng tên, khác số** với căn chính → có thể có vài dòng báo nhầm (VD tin nhắc "gần Mỹ An 3"); vì vậy luôn chạy thử và xem CSV trước khi `--apply`.
 
 Đường ngày lễ (30/4, 2/9…) đổi khóa tọa độ sang dạng `30 thang 4`: cache tọa độ cũ của các đường này tự hết hiệu lực, không cần làm gì (lần tìm sau sẽ tra lại).
+
+---
+
+### 14. EPIC-27: Thông Báo Đẩy Nhắc Lịch Hẹn (Web Push — VAPID)
+
+**Dùng để làm gì?** Đến mốc nhắc, điện thoại CTV hiện thông báo + rung **kể cả khi đã đóng app**. Máy chủ ký mỗi thông báo bằng cặp khóa VAPID của riêng bạn; Google / Apple / Mozilla chuyển tới máy. Miễn phí, không cần tài khoản Firebase / OneSignal.
+
+**Không cấu hình thì sao?** Thông báo đẩy tự tắt (trang Hồ sơ ghi "Máy chủ chưa bật Web Push"); nhắc qua **Telegram** và **hộp báo thức trong app** vẫn chạy.
+
+**Các bước (làm 1 lần):**
+1. Mở terminal VS Code tại thư mục `backend`, chạy: `npx web-push generate-vapid-keys`
+2. Màn hình in ra `Public Key` và `Private Key`. **Không dán vào chat, không commit vào git.**
+3. Vào [Render Dashboard](https://dashboard.render.com) → service backend → **Environment** → **Add Environment Variable**, thêm:
+   - `VAPID_PUBLIC_KEY` = Public Key
+   - `VAPID_PRIVATE_KEY` = Private Key
+   - `VAPID_SUBJECT` = `mailto:<email của bạn>` (để nhà cung cấp push liên hệ khi có sự cố)
+4. **Save Changes** → Render tự deploy lại. Chạy local thì điền 3 biến vào `.env` ở gốc repo.
+5. Kiểm tra: đăng nhập app trên điện thoại → **Hồ sơ** → **Thông báo trên máy này** → **Bật thông báo nhắc lịch** → **Gửi chuông thử**.
+
+**Lưu ý:**
+- **Không đổi khóa** sau khi đã chạy thật: đổi khóa thì mọi máy phải bấm bật thông báo lại.
+- Frontend **không cần** biến nào: app tự lấy Public Key từ máy chủ (`/notifications/push-key`).
+- iPhone: cần **iOS 16.4+** và **Thêm vào Màn hình chính**, mở app từ biểu tượng rồi mới bật được. Safari thường không nhận thông báo đẩy → dùng Telegram hoặc nút **Vào Lịch** (file `.ics`).

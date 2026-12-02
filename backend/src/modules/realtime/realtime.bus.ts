@@ -33,6 +33,18 @@ function emit(type: RealtimeEventType, data: RealtimeEvent['data']) {
   realtimeBus.emit('event', event);
 }
 
+/**
+ * Story 27.4: sự kiện RIÊNG của 1 người (VD nhắc lịch hẹn khách của CTV đó).
+ * Không vào bộ đệm phát lại chung → không bao giờ gửi bù nhầm sang người khác.
+ */
+export interface UserEvent {
+  userId: string;
+  type: 'appointment.reminder';
+  data: Record<string, unknown>;
+}
+export const publishUserEvent = (userId: string, type: UserEvent['type'], data: UserEvent['data']) =>
+  realtimeBus.emit('user-event', { userId, type, data } satisfies UserEvent);
+
 /** Story 16.9: báo mọi người đang mở app tải lại dải thông báo chung (gửi mới / thu hồi). */
 export const publishAnnouncementChanged = () => emit('announcement.changed', {});
 

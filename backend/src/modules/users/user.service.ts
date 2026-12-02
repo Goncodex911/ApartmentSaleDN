@@ -6,6 +6,7 @@ import { randomCode } from '../../utils/random-code.js';
 import { escapeRegex } from '../../utils/phone-text.js';
 import { forgetSession } from '../../middlewares/auth.js';
 import { AuditActor, AuditService } from '../audit/audit.service.js';
+import { WebPushService } from '../notifications/web-push.service.js';
 import { ListUsersQuery, UpdateProfileInput } from './user.validation.js';
 
 // Mật khẩu tạm: bỏ ký tự dễ nhầm khi đọc qua điện thoại (0/O, 1/l/I)
@@ -106,6 +107,7 @@ export class UserService {
     if (status === 'BLOCKED') user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await user.save();
     forgetSession(userId);
+    if (status === 'BLOCKED') await WebPushService.removeAllForUser(userId); // Story 27.3
     AuditService.log(actor, 'CHANGE_USER_STATUS', userTarget(user), { from: previousStatus, to: status });
     return user;
   }

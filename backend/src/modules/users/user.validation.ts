@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { vnPhone } from '../../utils/validators.js';
+import { reminderOffsetsSchema } from '../leads/lead.validation.js';
 
 // Link nhóm chỉ nhận đúng tên miền (tránh CTV dán link lạ vào bài gửi khách); chuỗi rỗng = xóa link
 const groupLink = (prefix: string, message: string) =>
@@ -15,6 +16,15 @@ export const updateProfileSchema = z.object({
   paymentTerms: z.string().trim().max(200, 'Điều kiện thanh toán tối đa 200 ký tự').optional(),
   zaloGroupLink: groupLink('https://zalo.me/', 'Link nhóm Zalo phải bắt đầu bằng https://zalo.me/'),
   whatsappGroupLink: groupLink('https://chat.whatsapp.com/', 'Link nhóm WhatsApp phải bắt đầu bằng https://chat.whatsapp.com/'),
+  // Story 27.5: gửi đủ cả khối (ghi đè nguyên khối cài đặt nhắc lịch)
+  reminderPreferences: z
+    .object({
+      telegram: z.boolean(),
+      sound: z.boolean(),
+      defaultOffsets: reminderOffsetsSchema,
+      snoozeMinutes: z.union([z.literal(5), z.literal(10), z.literal(15)], 'Thời gian báo lại không hợp lệ'),
+    })
+    .optional(),
 });
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

@@ -16,6 +16,7 @@ const ICONS: Partial<Record<AppNotification['type'], [LucideIcon, string]>> = {
   LEASE_EXPIRING: [CalendarClock, 'text-amber-600'],
   SOURCE_AVAILABLE_AGAIN: [RefreshCcw, 'text-amber-600'],
   LEAD_DEPOSITED: [HandCoins, 'text-emerald-600'],
+  APPOINTMENT_REMINDER: [CalendarClock, 'text-amber-600'], // Story 27.4
   SESSION_REVOKED: [LogOut, 'text-rose-600'], // Story 16.4
   SECURITY_ALERT: [ShieldAlert, 'text-rose-600'], // Story 16.5
   SERVICE_INCIDENT: [Activity, 'text-rose-600'], // Story 16.8a
@@ -98,7 +99,7 @@ export const NotificationBell: React.FC<{ user: User }> = ({ user }) => {
     } else if (item.type.startsWith('LISTING_')) {
       navigate('/submissions'); // Tin đăng chờ duyệt / kết quả duyệt (Story 8.6)
     } else {
-      navigate('/leads');
+      navigate(item.leadId ? `/leads?openLeadId=${item.leadId}` : '/leads'); // Story 27.1: mở thẳng khách
     }
   };
 

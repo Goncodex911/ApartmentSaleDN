@@ -1,7 +1,7 @@
 import { AuthRequest } from '../../middlewares/auth.js';
 import { asyncHandler as handle } from '../../utils/async-handler.js';
 import { LeadService } from './lead.service.js';
-import { createLeadSchema, updateLeadSchema, changeStageSchema, addNoteSchema } from './lead.validation.js';
+import { createLeadSchema, updateLeadSchema, changeStageSchema, addNoteSchema, appointmentActionSchema } from './lead.validation.js';
 
 const leadId = (req: AuthRequest) => String(req.params.id);
 
@@ -42,6 +42,12 @@ export class LeadController {
   static changeStage = handle(async (req, res) => {
     const input = changeStageSchema.parse(req.body);
     res.status(200).json({ success: true, data: await LeadService.changeStage(leadId(req), req.user!.id, input) });
+  });
+
+  // PATCH /api/v1/leads/:id/appointment-action — Đã nhận / Báo lại / Đã xong (Story 27.1)
+  static appointmentAction = handle(async (req, res) => {
+    const input = appointmentActionSchema.parse(req.body);
+    res.status(200).json({ success: true, data: await LeadService.appointmentAction(leadId(req), req.user!.id, input) });
   });
 
   // POST /api/v1/leads/:id/notes — ghi chú nhanh

@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../../middlewares/auth.js';
 import { isPrivilegedRole } from '../apartments/apartment.model.js';
-import { RealtimeEvent, currentEventId, eventsAfter, realtimeBus } from './realtime.bus.js';
+import { RealtimeEvent, UserEvent, currentEventId, eventsAfter, realtimeBus } from './realtime.bus.js';
 
 const PING_MS = 15_000;
 // Proxy Netlify cắt request sau ~26 giây → máy chủ tự đóng trước để client nối lại gọn, không báo lỗi
@@ -36,13 +36,23 @@ export class RealtimeController {
     // Mốc hiện tại → lần nối lại sau gửi kèm để nhận bù đúng từ đây
     res.write(`id: ${currentEventId()}\nevent: ready\ndata: {}\n\n`);
 
+    // Sự kiện riêng: chỉ gửi đúng người, không kèm id (giữ nguyên mốc Last-Event-ID của luồng chung)
+    const sendOwn = (event: UserEvent) => {
+      if (event.userId === req.user?.id) res.write(`event: ${event.type}
+data: ${JSON.stringify(event.data)}
+
+`);
+    };
+
     realtimeBus.on('event', send);
+    realtimeBus.on('user-event', sendOwn);
     const ping = setInterval(() => res.write(': ping\n\n'), PING_MS);
     const timeout = setTimeout(() => res.end(), MAX_CONNECTION_MS);
     req.on('close', () => {
       clearInterval(ping);
       clearTimeout(timeout);
       realtimeBus.off('event', send);
+      realtimeBus.off('user-event', sendOwn);
     });
   }
 }

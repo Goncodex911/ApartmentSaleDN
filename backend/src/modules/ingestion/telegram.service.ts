@@ -12,6 +12,7 @@ import { withBackgroundAi } from './ai-budget.js';
 // Telegram gửi album thành NHIỀU message cùng media_group_id (mỗi message 1 ảnh, chỉ 1 message có caption).
 // Gom các message của album, chờ ALBUM_WAIT_MS kể từ ảnh cuối cùng rồi mới xử lý thành 1 bài đăng hoàn chỉnh.
 const ALBUM_WAIT_MS = 2500;
+const ALLOWED_UPDATES = encodeURIComponent(JSON.stringify(['message', 'channel_post', 'callback_query']));
 const WELCOME_MESSAGE =
   '👋 Xin chào! Tôi là Bot Tự Động Thu Thập Tin BĐS.\n\nHãy thêm tôi vào các nhóm cho thuê phòng, tôi sẽ tự động bóc tách tin đăng và đẩy vào Kho Bảng hàng của hệ thống!';
 
@@ -70,7 +71,8 @@ export class TelegramService {
   private static async pollUpdates(token: string): Promise<void> {
     while (this.isRunning) {
       try {
-        const url = `https://api.telegram.org/bot${token}/getUpdates?offset=${this.lastUpdateId}&timeout=20`;
+        // Story 27.4: ghi rõ loại cập nhật để luôn nhận cả nút bấm (callback_query) dưới tin nhắc lịch
+        const url = `https://api.telegram.org/bot${token}/getUpdates?offset=${this.lastUpdateId}&timeout=20&allowed_updates=${ALLOWED_UPDATES}`;
         const res = await fetch(url, { signal: this.abortController?.signal });
         // 409 Conflict = máy chủ khác cũng đang nhận tin của bot (Render deploy: bản cũ và bản mới chạy chồng vài giây)
         // → không phải sự cố, chờ bản cũ tắt rồi nhận tiếp
@@ -87,6 +89,9 @@ export class TelegramService {
             this.lastUpdateId = update.update_id + 1;
             const message = update.message || update.channel_post;
             if (message) this.collectMessage(token, message);
+            // Tải lười: tránh vòng import telegram ↔ leads ↔ notifications lúc khởi động
+            if (update.callback_query)
+              import('./telegram-callback.js').then((mod) => mod.handleCallbackQuery(token, update.callback_query)).catch(logError('Lỗi nút bấm'));
           }
         }
       } catch (err: any) {
@@ -212,9 +217,9 @@ export class TelegramService {
   }
 
   /** Gửi thông báo tới 1 chat đã liên kết (dùng bởi NotificationService). Không có bot token thì bỏ qua. */
-  public static async sendToChat(chatId: string, text: string): Promise<void> {
+  public static async sendToChat(chatId: string, text: string, replyMarkup?: object): Promise<void> {
     const token = this.getToken();
-    if (token) await this.sendMessage(token, chatId, text);
+    if (token) await this.sendMessage(token, chatId, text, undefined, replyMarkup);
   }
 
   private static botUsername: string | null = null;
@@ -256,7 +261,8 @@ export class TelegramService {
     token: string,
     chatId: string | number,
     text: string,
-    replyToMessageId?: number
+    replyToMessageId?: number,
+    replyMarkup?: object // Story 27.4: inline_keyboard
   ): Promise<void> {
     try {
       await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -266,6 +272,7 @@ export class TelegramService {
           chat_id: chatId,
           text,
           reply_to_message_id: replyToMessageId,
+          reply_markup: replyMarkup,
         }),
       });
     } catch (_e) {

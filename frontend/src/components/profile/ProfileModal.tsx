@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { User } from '../../api/authApi.js';
 import { userApi } from '../../api/userApi.js';
 import { TelegramLinkSection } from './TelegramLinkSection.js';
+import { PushSettingsSection } from './PushSettingsSection.js';
+import { ReminderSettingsSection } from './ReminderSettingsSection.js';
 import { SessionList } from '../admin/SessionList.js';
 import { X, UserCircle, Phone, MessageSquare, ExternalLink, Loader2, Check, KeyRound } from 'lucide-react';
 import { ACTIVITY_LOG_NOTICE } from '../../utils/format.js';
@@ -179,6 +181,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, onClose, onPro
           </fieldset>
 
           <TelegramLinkSection linked={Boolean(user.telegramChatId)} />
+          <PushSettingsSection />
+          <ReminderSettingsSection user={user} onUpdated={onProfileUpdated} />
 
           <button type="button" onClick={onChangePassword} className="w-full min-h-[44px] flex items-center gap-2 px-3 rounded-xl border border-slate-200 text-sm font-medium text-slate-800 hover:bg-slate-50 cursor-pointer">
             <KeyRound className="w-4 h-4 text-indigo-600" aria-hidden />
