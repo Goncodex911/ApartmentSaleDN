@@ -14,12 +14,12 @@ Khách / CTV ──HTTPS──► https://<ten-site>.netlify.app        (Netlify
                                                           ├─ MongoDB Atlas M0 (miễn phí)
                                                           ├─ Cloudinary · Gemini (miễn phí)
                                                           └─ Bot Telegram (long polling)
-UptimeRobot (miễn phí) ── gọi /api/v1/health mỗi 5 phút ──► giữ Render không "ngủ"
+cron-job.org (miễn phí) ── gọi /api/v1/health mỗi 5 phút ──► giữ Render không "ngủ"
 ```
 
 | Giới hạn gói miễn phí | Ảnh hưởng | Cách xử lý đã chuẩn bị |
 |---|---|---|
-| Render **ngủ sau ~15 phút** không có request | Bot Telegram ngừng nhận tin; request đầu tiên chờ ~1 phút | UptimeRobot gọi 5 phút/lần (Bước 7) |
+| Render **ngủ sau ~15 phút** không có request | Bot Telegram ngừng nhận tin; request đầu tiên chờ ~1 phút | cron-job.org gọi 5 phút/lần (Bước 8) |
 | Render **750 giờ/tháng** | Đủ cho đúng **1** service chạy 24/7 | Không tạo thêm service miễn phí nào khác |
 | Render **512MB RAM** | Tạo ZIP nhiều ảnh dễ tràn bộ nhớ | Code đã xử lý ảnh theo lô 3 ảnh + tắt cache `sharp` |
 | Netlify proxy có **giới hạn thời gian chờ** | Tải ZIP căn có rất nhiều ảnh có thể quá thời gian | Trên điện thoại dùng tải từng ảnh (không qua ZIP) |
@@ -35,7 +35,7 @@ UptimeRobot (miễn phí) ── gọi /api/v1/health mỗi 5 phút ──► gi
 - [ ] **GitHub**: repo `Goncodex911/ApartmentSaleDN` (đã có).
 - [ ] **Render**: https://render.com → *Sign up with GitHub*.
 - [ ] **Netlify**: https://app.netlify.com → *Sign up with GitHub*.
-- [ ] **UptimeRobot**: https://uptimerobot.com (đăng ký bằng email).
+- [ ] **cron-job.org**: https://cron-job.org (đăng ký bằng email) — giữ Backend không ngủ (Bước 8).
 - [ ] MongoDB Atlas, Cloudinary, Gemini API key, Telegram bot token: dùng lại tài khoản đang có.
 
 ## 2. Đưa code lên nhánh `main`
@@ -126,11 +126,25 @@ Cấu hình build nằm sẵn trong code, **không cần chỉnh trong giao di�
 1. Render → service → **Environment** → sửa `CLIENT_URL` = URL Netlify ở Bước 6 (VD `https://roommaster.netlify.app`, **không** có dấu `/` ở cuối) → **Save** (Render tự deploy lại).
 2. Mở `https://roommaster.netlify.app/api/v1/health`, phải thấy `{"status":"OK"}`. Như vậy là việc chuyển tiếp `/api` sang Render đã hoạt động.
 
-## 8. Giữ Backend luôn thức (UptimeRobot)
+## 8. Giữ Backend luôn thức (cron-job.org)
 
-1. UptimeRobot → **Add New Monitor** → loại **HTTP(s)**.
-2. URL: `https://<ten-service>.onrender.com/api/v1/health`, Interval: **5 minutes**.
-3. (Tùy chọn) Thêm cảnh báo qua email hoặc Telegram khi server ngừng hoạt động.
+> Story 26.1 (03/12/2026): workflow GitHub `keep-render-awake.yml` (cron 10 phút) đo thực tế chỉ chạy **19 / ~1.000 lần trong 7 ngày**
+> — GitHub tự giãn lịch hàng giờ → Render vẫn ngủ. Nguồn giữ thức chính là **cron-job.org**; workflow GitHub chỉ còn là dự phòng (30 phút).
+
+1. Đăng ký miễn phí tại **https://cron-job.org** → xác nhận email → đăng nhập.
+2. **Cronjobs → Create cronjob**, tab **Common**:
+   * Title: `ApartmentDN - giu may chu thuc`
+   * URL: `https://<ten-service>.onrender.com/api/v1/health` (hiện tại `https://roommaster-api-0keh.onrender.com/api/v1/health` — sau `api-` là **số 0**)
+   * Bật **Enable job** và **Save responses in job history**
+   * Execution schedule: **Every 5 minutes**
+3. Tab **Notifications**: bật **execution of the cronjob fails** (Notify after **3** subsequent failures) và **the cronjob will be disabled because of too many failures**.
+4. Tab **Advanced**: Request method `GET`, Timeout **30** giây, bật **Treat redirects with HTTP 3xx status code as success**. Time zone để UTC.
+5. Bấm **TEST RUN** → phải thấy **HTTP 200** và `"status":"OK"` (timeout = máy chủ đang ngủ, đợi 1 phút chạy lại) → **CREATE**.
+6. Kiểm tra sau 24 giờ:
+   * cron-job.org → job → **History**: các lần gọi cách nhau 5 phút, đều 200.
+   * Render → **Logs** (Last 24 hours): **không** còn dòng `[Server] Đang dừng máy chủ...` ngoài các lần deploy.
+
+Không lưu thông tin tài khoản cron-job.org trong repo. URL health không cần đăng nhập, không đụng dữ liệu.
 
 ## 9. Telegram Bot
 
@@ -202,7 +216,7 @@ docker compose down -v                                                # xóa h�
 
 | Hiện tượng | Nguyên nhân | Cách xử lý |
 |---|---|---|
-| Web báo lỗi tải dữ liệu, mở `/api/v1/health` mất ~1 phút | Render vừa "ngủ dậy" | Kiểm tra UptimeRobot còn chạy |
+| Web báo lỗi tải dữ liệu, mở `/api/v1/health` mất ~1 phút | Render vừa "ngủ dậy" | Kiểm tra job cron-job.org còn bật (tab History có lỗi liên tiếp không) |
 | Render log: `Thiếu biến môi trường JWT_SECRET` | Chưa khai báo biến | Bổ sung ở tab Environment |
 | Render log: lỗi kết nối MongoDB | Atlas chặn IP | Làm lại Bước 4 |
 | Bot không nhận tin, log có `409` | 2 nơi dùng chung bot token | Xóa token khỏi `.env` máy dev (Bước 9) |

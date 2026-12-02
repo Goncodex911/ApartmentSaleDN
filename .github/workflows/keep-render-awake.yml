@@ -1,12 +1,12 @@
-# Giữ Backend trên Render (gói miễn phí) không "ngủ" — Render tắt service sau ~15 phút không có request,
-# làm bot Telegram ngừng nhận tin và request đầu tiên chờ ~50 giây.
-# Lưu ý: lịch chạy của GitHub Actions là "cố gắng hết sức", có thể trễ vài phút lúc GitHub quá tải.
-# Repo public → GitHub Actions miễn phí không giới hạn phút chạy.
-name: Keep Render awake
+# DỰ PHÒNG giữ Backend trên Render (gói miễn phí) không "ngủ" — Render tắt service sau ~15 phút không có request.
+# Nguồn giữ thức CHÍNH là cron-job.org gọi /api/v1/health mỗi 5 phút (docs/DEPLOY_RENDER_NETLIFY.md, Bước 8).
+# Story 26.1: lịch của GitHub Actions bị giãn rất nhiều (đo 7 ngày: 19 / ~1.000 lần chạy, có lúc cách nhau 8 giờ)
+# → không dùng làm nguồn chính; giữ 30 phút / lần để đỡ phần nào nếu cron-job.org gặp sự cố.
+name: Keep Render awake (backup)
 
 on:
   schedule:
-    - cron: "*/10 * * * *" # Mỗi 10 phút (chừa khoảng trễ trước ngưỡng 15 phút của Render)
+    - cron: "*/30 * * * *"
   workflow_dispatch: # Cho phép bấm chạy tay trong tab Actions
 
 jobs:

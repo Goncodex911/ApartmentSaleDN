@@ -8,4 +8,5 @@ export interface IProcessListingInput {
   loadMediaUrls?: () => Promise<string[]>;
   managerId: string;
   sourceChatId?: string; // Nhóm Telegram nguồn (Story 13.5 — thống kê theo nhóm)
+  aiDeadlineMs?: number; // Story 26.2: có người đang chờ → giới hạn tổng thời gian gọi AI
 }

@@ -6,6 +6,7 @@ import { UserService } from '../users/user.service.js';
 import { asyncHandler } from '../../utils/async-handler.js';
 import { AuditService, auditActor } from '../audit/audit.service.js';
 import { AuthRequest } from '../../middlewares/auth.js';
+import { USER_WAIT_AI_MS } from './gemini-errors.js';
 
 /**
  * Tạo handler cho các cổng nhập tin — chỉ khác nguồn mặc định (Story 3.3).
@@ -23,6 +24,8 @@ const ingestFrom = (defaults: { sourceType?: string; sourceName?: string } = {})
       rawText: validated.rawText,
       mediaUrls: validated.mediaUrls,
       managerId: req.user?.id ?? (await UserService.findDefaultManagerId()),
+      // Người dùng đăng nhập đang chờ (dán tin / extension) → giới hạn thời gian; cổng webhook chạy nền giữ thử lại dài
+      aiDeadlineMs: req.user ? USER_WAIT_AI_MS : undefined,
     });
     // Story 16.2: nhập tin AI do người dùng gửi (dán nhanh / extension) — cổng webhook không có người thực hiện thì bỏ qua
     if (req.user && result.isRentalListing) {
@@ -40,7 +43,7 @@ export class IngestionController {
   static parseRawPost = asyncHandler(async (req, res) => {
     const validated = parseRawPostSchema.parse(req.body);
     const startTime = Date.now();
-    const result = await GeminiService.parseRealEstatePost(validated.rawText);
+    const result = await GeminiService.parseRealEstatePost(validated.rawText, { deadlineMs: req.user ? USER_WAIT_AI_MS : undefined });
     res.status(200).json({
       success: true,
       data: {

@@ -8,7 +8,16 @@ interface QuickPasteModalProps {
   onClose: () => void;
   onSuccess: () => void;
   onEdit: (apartmentId: string, fromAi: boolean) => Promise<void>; // Story 21.3: mở form sửa căn
+  onManual: () => void; // Story 26.2: AI hết lượt / chưa cấu hình → mở form Thêm căn tay
 }
+
+// Story 26.2: AI không dùng được trong một thời gian dài → gợi ý nhập tay thay vì thử lại
+const MANUAL_CODES = ['AI_QUOTA', 'AI_CONFIG'];
+
+/** Thông điệp lỗi: máy chủ trả JSON có message → dùng luôn; Netlify cắt request (502/504 không phải JSON) → báo quá lâu. */
+const errorMessage = (err: any) =>
+  err.response?.data?.message ||
+  ([502, 504].includes(err.response?.status) ? 'Máy chủ phản hồi quá lâu, vui lòng thử lại.' : 'Có lỗi xảy ra khi phân tích tin');
 
 const RESULT_STYLE = {
   rejected: { box: 'bg-amber-50 text-amber-900', icon: AlertCircle, iconClass: 'text-amber-600', title: 'Không phải tin cho thuê / tin rác' },
@@ -21,11 +30,12 @@ const RESULT_STYLE = {
  * chữ 16px (iPhone không tự phóng to), nút Phân tích ghim đáy; máy tính là hộp giữa màn hình.
  * Trang cha chỉ render khi đang mở → mỗi lần mở là form mới.
  */
-export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({ onClose, onSuccess, onEdit }) => {
+export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({ onClose, onSuccess, onEdit, onManual }) => {
   const [rawText, setRawText] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [suggestManual, setSuggestManual] = useState(false);
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -37,6 +47,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({ onClose, onSuc
     try {
       setLoading(true);
       setError(null);
+      setSuggestManual(false);
       setResult(null);
       const res = await ingestionApi.quickPaste({ rawText, sourceName: 'Nhập nhanh Portal' });
       setResult(res.data);
@@ -45,7 +56,8 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({ onClose, onSuc
       const created = res.data?.isRentalListing && !res.data.isDuplicate && !res.data.possibleDuplicateOf;
       if (created) await onEdit(String(res.data.apartmentId), true).catch(() => setError('Đã lưu căn nhưng không mở được form sửa — tìm căn trong Bảng hàng'));
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Có lỗi xảy ra khi phân tích tin');
+      setError(errorMessage(err));
+      setSuggestManual(MANUAL_CODES.includes(err.response?.data?.code));
     } finally {
       setLoading(false);
     }
@@ -95,7 +107,16 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({ onClose, onSuc
 
         <div className="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-y-auto">
           <p className="text-sm text-slate-500">Dán tin từ Zalo, Telegram, Facebook — AI tự tách thông tin và lọc tin trùng.</p>
-          {error && <p role="alert" className="p-3 rounded-xl bg-rose-50 text-sm text-rose-700">{error}</p>}
+          {error && (
+            <div role="alert" className="p-3 rounded-xl bg-rose-50 text-sm text-rose-700 space-y-2">
+              <p>{error}</p>
+              {suggestManual && (
+                <button type="button" onClick={onManual} className="min-h-[44px] px-4 rounded-lg bg-white border border-rose-200 font-semibold text-rose-700 hover:bg-rose-100">
+                  Nhập tay
+                </button>
+              )}
+            </div>
+          )}
           {style && (
             <div role="status" className={`flex items-start gap-2.5 p-3 rounded-xl ${style.box}`}>
               <style.icon className={`w-5 h-5 shrink-0 mt-0.5 ${style.iconClass}`} aria-hidden />

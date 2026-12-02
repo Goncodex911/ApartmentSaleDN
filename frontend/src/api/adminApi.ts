@@ -113,7 +113,7 @@ type Level = 'ok' | 'warn' | 'danger';
 export interface QuotaMeters {
   mongo: { usedMb: number; limitMb: number; ratio: number; level: Level; collections: { name: string; mb: number }[] | null } | Failed;
   cloudinary: { creditsUsed: number; creditsLimit: number; ratio: number; level: Level; storageMb: number; bandwidthMb: number; transformations: number } | Failed | null;
-  gemini: { model: string; callsLastHour: number; calls24h: number; rateLimited24h: number; lastFailureAt: string | null };
+  gemini: { model: string; callsLastHour: number; calls24h: number; rateLimited24h: number; lastFailureAt: string | null; background?: { used: number; limit: number | null; blocked: string | null } };
   nominatim: { calls24h: number; rateLimited24h: number; errors24h: number; cache: { found: number; missed: number } | Failed };
   telegram: { lastReceivedAt: string | null; sources: { name: string; count: number }[] } | Failed | null;
 }

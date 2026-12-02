@@ -145,7 +145,7 @@ export class DedupService {
    */
   private static async runPipeline(input: IProcessListingInput): Promise<any> {
     // Bước 1: Gemini AI bóc tách và phân loại ý định
-    const parseResult = await GeminiService.parseRealEstatePost(input.rawText);
+    const parseResult = await GeminiService.parseRealEstatePost(input.rawText, { deadlineMs: input.aiDeadlineMs });
 
     if (!parseResult.isRentalListing || !parseResult.extracted) {
       return {

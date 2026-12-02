@@ -36,7 +36,7 @@ const noop = () => undefined;
 const AppContext = createContext<AppContextValue>({ user: null, openQuickPaste: noop, openSubmit: noop, openAccount: noop });
 export const useApp = () => useContext(AppContext);
 
-type Panel = 'account' | 'profile' | 'password' | 'quickPaste' | 'submit' | null;
+type Panel = 'account' | 'profile' | 'password' | 'quickPaste' | 'manualAdd' | 'submit' | null;
 
 /**
  * Khung chung của các trang sau đăng nhập (Story 9.3): tải người dùng 1 lần, thanh trên, menu đáy (điện thoại)
@@ -129,6 +129,16 @@ export const AppShell: React.FC = () => {
             navigate('/apartments');
           }}
           onEdit={openEdit}
+          onManual={() => setPanel('manualAdd')}
+        />
+      )}
+      {panel === 'manualAdd' && ( // Story 26.2: AI hết lượt → Thêm căn tay vào kho
+        <ApartmentModal
+          onClose={close}
+          onSuccess={() => { // Form tự đóng sau "Đã lưu ✓" (Story 24.5) → gọi onClose
+            window.dispatchEvent(new Event(APARTMENTS_CHANGED));
+            navigate('/apartments');
+          }}
         />
       )}
       {editing && (
