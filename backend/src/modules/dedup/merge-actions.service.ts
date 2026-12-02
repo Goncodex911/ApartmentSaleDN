@@ -2,6 +2,7 @@ import { Apartment } from '../apartments/apartment.model.js';
 import { ApartmentService } from '../apartments/apartment.service.js';
 import { AuditActor, AuditService } from '../audit/audit.service.js';
 import { GeminiService } from '../ingestion/gemini.service.js';
+import { USER_WAIT_AI_MS } from '../ingestion/gemini-errors.js';
 import { escapeRegex } from '../../utils/phone-text.js';
 import { createMasterApartment, downloadImages } from './create-master.js';
 import { POSSIBLE_SAME_UNIT_REASON } from './dedup.service.js';
@@ -24,7 +25,7 @@ export class MergeActionsService {
     if (index < 1) throw { status: 404, message: 'Không tìm thấy nguồn đã gộp trong căn này' };
     const sub = master.subListings[index];
 
-    const parsed = await GeminiService.parseRealEstatePost(sub.rawContent || '');
+    const parsed = await GeminiService.parseRealEstatePost(sub.rawContent || '', { deadlineMs: USER_WAIT_AI_MS }); // Quản lý đang chờ
     if (!parsed.isRentalListing || !parsed.extracted) throw { status: 422, message: 'AI không đọc được tin gốc để tạo căn mới' };
 
     const mediaUrls = sub.images || [];

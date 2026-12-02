@@ -14,6 +14,8 @@ const MULTER_MESSAGES: Record<string, string> = {
   LIMIT_FILE_COUNT: 'Chỉ được tải tối đa 10 file mỗi lần',
 };
 
+const DB_UNAVAILABLE = /^Mongo(ServerSelection|Network|NetworkTimeout|NotConnected|TopologyClosed)Error$/;
+
 const sendError = (res: Response, status: number, message: string, extra?: object) =>
   res.status(status).json({ success: false, message, ...extra });
 
@@ -45,9 +47,17 @@ export function errorHandler(err: CustomError | Error, _req: Request, res: Respo
     return;
   }
 
+  // Story 26.5: mất kết nối CSDL (Atlas chập chờn) → 503 rõ ràng, giao diện biết thử lại sau
+  if (DB_UNAVAILABLE.test((err as Error).name ?? '') || /buffering timed out/i.test(err.message || '')) {
+    console.error('[DB Unavailable]:', err.message);
+    sendError(res, 503, 'Cơ sở dữ liệu tạm thời không phản hồi, vui lòng thử lại sau ít giây.');
+    return;
+  }
+
   // 3. Lỗi tùy biến từ Service (ví dụ: { status: 401, message: '...' })
+  // code dạng chữ (VD AI_QUOTA — Story 26.2) gửi kèm để giao diện xử lý theo từng loại lỗi
   if ('status' in err && typeof err.status === 'number') {
-    sendError(res, err.status, err.message || 'Yêu cầu không hợp lệ');
+    sendError(res, err.status, err.message || 'Yêu cầu không hợp lệ', typeof err.code === 'string' ? { code: err.code } : undefined);
     return;
   }
 

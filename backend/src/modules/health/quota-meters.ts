@@ -6,6 +6,7 @@ import { SystemConfigService } from '../admin/system-config.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { callsInLastHour, snapshot } from './service-health.js';
 import { isConfigured } from './health-probes.js';
+import { backgroundAiStatus } from '../ingestion/ai-budget.js';
 
 /**
  * Story 16.8b: đồng hồ hạn mức. Mongo cache 5 phút, Cloudinary cache 1 giờ (API usage có giới hạn số lần gọi).
@@ -94,7 +95,7 @@ export async function quotaMeters() {
   return {
     mongo,
     cloudinary: cloud,
-    gemini: { model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite', callsLastHour: callsInLastHour('gemini'), calls24h: gemini.calls24h, rateLimited24h: gemini.rateLimited24h, lastFailureAt: gemini.lastFailureAt ? new Date(gemini.lastFailureAt) : null },
+    gemini: { model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite', callsLastHour: callsInLastHour('gemini'), calls24h: gemini.calls24h, rateLimited24h: gemini.rateLimited24h, lastFailureAt: gemini.lastFailureAt ? new Date(gemini.lastFailureAt) : null, background: backgroundAiStatus() }, // Story 26.3
     nominatim: { calls24h: nominatim.calls24h, rateLimited24h: nominatim.rateLimited24h, errors24h: nominatim.errors24h, cache: geocache },
     telegram: isConfigured('telegram') ? telegram : null,
   };

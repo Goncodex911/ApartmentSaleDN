@@ -4,7 +4,8 @@ import {
   GEMINI_JSON_SCHEMA_INSTRUCTION,
 } from './gemini.prompt.js';
 import { resolveListingLocation, deriveZone, UNKNOWN_DISTRICT } from '../search/district.js';
-import { fetchWithRetry } from '../../utils/fetch-retry.js';
+import { fetchWithRetry, MIN_ATTEMPT_MS } from '../../utils/fetch-retry.js';
+import { AiError, aiErrorFromResponse } from './gemini-errors.js';
 import { usdToVndRate } from '../../config/currency.js';
 import { splitAddress, ADDRESS_PLACEHOLDER } from '../../utils/street.js';
 import { NEW_AMENITY_KEYS } from '../search/slang.dictionary.js';
@@ -101,7 +102,7 @@ export class GeminiService {
   public static getApiKey(): string {
     const key = process.env.GEMINI_API_KEY;
     if (!key) {
-      throw new Error('Chưa cấu hình GEMINI_API_KEY trong biến môi trường');
+      throw new AiError('AI_CONFIG'); // Thiếu GEMINI_API_KEY
     }
     return key;
   }
@@ -117,9 +118,11 @@ export class GeminiService {
   }
 
   /**
-   * Bóc tách văn bản thô tiếng Việt thành JSON căn hộ chuẩn
+   * Bóc tách văn bản thô tiếng Việt thành JSON căn hộ chuẩn.
+   * deadlineMs (Story 26.2): có người đang chờ (dán tin) → tổng thời gian gọi AI kể cả thử lại + model dự phòng không vượt mốc này.
+   * Lỗi luôn là AiError (có mã + thông điệp tiếng Việt).
    */
-  public static async parseRealEstatePost(rawText: string): Promise<IParsedResult> {
+  public static async parseRealEstatePost(rawText: string, { deadlineMs }: { deadlineMs?: number } = {}): Promise<IParsedResult> {
     const apiKey = this.getApiKey();
     const model = this.getModel();
 
@@ -147,6 +150,7 @@ ${rawText.trim()}
       },
     };
 
+    const deadlineAt = deadlineMs ? Date.now() + deadlineMs : Infinity;
     // Mỗi lần gọi chờ tối đa 15 giây (8 giây hay bị vượt với bài dài lúc Google bận — log cào tin 26/11);
     // Gemini quá tải (429/503) hoặc timeout → tự thử lại 2 lần (sau 2s, 6s)
     const send = (modelName: string, retryDelaysMs?: number[]) =>
@@ -159,8 +163,10 @@ ${rawText.trim()}
           body: JSON.stringify(requestBody),
         },
         15000,
-        retryDelaysMs
+        retryDelaysMs,
+        deadlineAt
       );
+    const hasTime = () => deadlineAt - Date.now() >= MIN_ATTEMPT_MS;
     const fallback = this.getFallbackModel();
 
     try {
@@ -170,10 +176,10 @@ ${rawText.trim()}
       try {
         response = await send(model);
       } catch (err: any) {
-        if (err.name !== 'AbortError' || !fallback) throw err;
+        if (err.name !== 'AbortError' || !fallback || !hasTime()) throw err;
         response = await send(fallback, [3000]);
       }
-      if ((response.status === 503 || response.status === 429) && fallback) {
+      if ((response.status === 503 || response.status === 429) && fallback && hasTime()) {
         record('gemini', 'rate_limited', `${model} quá tải (HTTP ${response.status}) → dùng ${fallback}`);
         response = await send(fallback, [3000]);
       }
@@ -181,25 +187,29 @@ ${rawText.trim()}
       if (!response.ok) {
         const errorText = await response.text();
         record('gemini', outcomeOf(response.status, errorText), `HTTP ${response.status}: ${errorText}`); // Story 16.8a
-        throw new Error(`Google Gemini API trả về lỗi HTTP ${response.status}: ${errorText}`);
+        throw aiErrorFromResponse(response.status, errorText);
       }
       record('gemini', 'ok');
 
       const data = (await response.json()) as any;
       const textOutput = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
-      if (!textOutput) {
-        throw new Error('Mô hình Gemini không trả về dữ liệu nội dung');
+      let parsedJson: IParsedResult;
+      try {
+        parsedJson = JSON.parse(textOutput); // textOutput rỗng / JSON bị cắt dở → AI_BAD_OUTPUT
+      } catch {
+        record('gemini', 'error', 'AI trả JSON không hợp lệ');
+        throw new AiError('AI_BAD_OUTPUT');
       }
-
-      const parsedJson: IParsedResult = JSON.parse(textOutput);
       return this.sanitizeResult(parsedJson, rawText);
     } catch (err: any) {
+      if (err instanceof AiError) throw err;
       if (err.name === 'AbortError') {
         record('gemini', 'error', 'Quá thời gian chờ');
-        throw new Error('Quá thời gian chờ (Timeout) khi gọi Gemini API');
+        throw new AiError('AI_TIMEOUT');
       }
-      throw err;
+      record('gemini', 'error', String(err?.message || err)); // Lỗi mạng (DNS, mất kết nối…)
+      throw new AiError('AI_ERROR');
     }
   }
 

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { clearOfflineData } from '../utils/offlineCache.js';
 import { progress } from '../utils/progress.js';
+import { attachWakeRetry } from './retry.js';
 
 /**
  * Địa chỉ API. Mặc định '/api/v1' = cùng tên miền, đi qua proxy (Netlify _redirects, Vite dev server).
@@ -26,7 +27,7 @@ export const apiClient = axios.create({
 });
 
 // Story 24.2: thanh chờ — bỏ qua request chạy nền không chặn thao tác (chuông, đếm, gợi ý khi gõ đã có vòng quay riêng)
-const SILENT_URLS = ['/notifications', '/submissions/pending-count', '/apartments/search/missing-count', '/apartments/search/geo/suggest', '/apartments/search/streets', '/apartments/search/price-stats'];
+const SILENT_URLS = ['/health', '/notifications', '/submissions/pending-count', '/apartments/search/missing-count', '/apartments/search/geo/suggest', '/apartments/search/streets', '/apartments/search/price-stats'];
 type TrackedConfig = { url?: string; _progress?: boolean };
 const finishProgress = (config?: TrackedConfig) => {
   if (!config?._progress) return;
@@ -135,3 +136,5 @@ apiClient.interceptors.response.use(
   }
 );
 
+// Story 26.6: đăng ký SAU interceptor gia hạn token — GET lỗi vì máy chủ đang khởi động thì tự thử lại
+attachWakeRetry(apiClient);

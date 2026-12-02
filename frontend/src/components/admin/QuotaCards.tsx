@@ -71,6 +71,11 @@ export const QuotaCards: React.FC = () => {
         <p className={`text-sm ${gemini.rateLimited24h ? 'font-semibold text-rose-800' : 'text-slate-700'}`}>
           {gemini.rateLimited24h} lần bị giới hạn (429) trong 24 giờ{gemini.lastFailureAt ? ` · lỗi gần nhất ${timeAgo(gemini.lastFailureAt)}` : ''}
         </p>
+        {gemini.background && ( // Story 26.3: lượt AI của cào tin Telegram (chừa lượt cho dán tin tay)
+          <p className={`text-sm ${gemini.background.blocked ? 'font-semibold text-amber-800' : 'text-slate-700'}`}>
+            {gemini.background.blocked || `Cào tin hôm nay: ${gemini.background.used}${gemini.background.limit ? ` / ${gemini.background.limit}` : ''} lượt AI`}
+          </p>
+        )}
         <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-indigo-700 hover:underline">Xem hạn mức model trong Google AI Studio</a>
       </Card>
 

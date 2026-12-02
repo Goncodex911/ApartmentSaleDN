@@ -6,6 +6,10 @@ import { FilterBuilder } from './filter.builder.js';
 import { NaturalSearchService } from './natural-search.service.js';
 import { getKnownStreets, matchStreet, streetCondition } from './street-match.js';
 
+// Story 26.4: danh sách KHÔNG gửi trường nặng giao diện không dùng (nội dung tin gốc, ảnh & mã ảnh của từng nguồn).
+// Chi tiết căn (GET /apartments/:id) vẫn trả đầy đủ.
+const LIST_PROJECTION = { imageHashes: 0, 'subListings.rawContent': 0, 'subListings.images': 0 };
+
 export interface ISearchOptions {
   q?: string;
   district?: string;
@@ -118,7 +122,7 @@ export class SearchService {
     // 5. Fallback tìm kiếm tiêu chuẩn
     if (engineUsed === 'REGEX_FALLBACK' && (!resolvedLandmark || items.length === 0)) {
       [items, total] = await Promise.all([
-        Apartment.find(filter).sort({ updatedAt: -1 }).skip(skip).limit(limit),
+        Apartment.find(filter).select(LIST_PROJECTION).sort({ updatedAt: -1 }).skip(skip).limit(limit),
         Apartment.countDocuments(filter),
       ]);
     }
@@ -212,7 +216,7 @@ export class SearchService {
         },
         {
           $facet: {
-            results: [{ $skip: skip }, { $limit: limit }],
+            results: [{ $skip: skip }, { $limit: limit }, { $project: LIST_PROJECTION }],
             totalCount: [{ $count: 'count' }],
           },
         },
@@ -234,7 +238,9 @@ export class SearchService {
     const candidates = await Apartment.find({
       ...filter,
       'location.coordinates': { $geoWithin: { $centerSphere: [coordinates, radiusKm / EARTH_RADIUS_KM] } },
-    }).limit(1000);
+    })
+      .select(LIST_PROJECTION)
+      .limit(500);
     const matched = candidates
       .map((item) => {
         const coords = item.location?.coordinates;
@@ -277,7 +283,7 @@ export class SearchService {
     if (Object.keys(filter).length > 0) pipeline.push({ $match: filter });
     pipeline.push({
       $facet: {
-        results: [{ $skip: skip }, { $limit: limit }],
+        results: [{ $skip: skip }, { $limit: limit }, { $project: LIST_PROJECTION }],
         totalCount: [{ $count: 'count' }],
       },
     });

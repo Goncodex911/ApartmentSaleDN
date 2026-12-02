@@ -5,8 +5,14 @@ import { DedupService } from '../dedup/dedup.service.js';
 import { TelegramUserbotService } from './telegram-userbot.service.js';
 import { isPhoneNumber, matchesTargetListing, normalizeDomesticPhone, postText } from './telegram-match.util.js';
 import { findScrapedMessageIds, markMessageScraped } from './telegram-scraped-message.model.js';
+import { recordIngestion } from './ingestion-event.model.js';
+import { looksLikeRental } from './rental-signal.js';
+import { withBackgroundAi } from './ai-budget.js';
 import { User } from '../auth/user.model.js';
 import { NotificationService } from '../notifications/notification.service.js';
+
+// Story 26.3: AI không dùng được một lúc (hết ngân sách / hết lượt / quá tải) → dừng lượt cào, bài chưa xử lý để lần sau
+const STOP_SCRAPE_CODES = new Set(['AI_BUDGET', 'AI_QUOTA', 'AI_BUSY']);
 
 export type LogLevel = 'info' | 'success' | 'warn' | 'error';
 export interface ScrapeProgress {
@@ -90,11 +96,17 @@ async function uploadPhotos(ctx: ChatContext, messages: any[]): Promise<string[]
 async function ingestPost(ctx: ChatContext, messages: any[]) {
   messages.sort((a, b) => a.id - b.id);
   const rawText = postText(messages);
-  if (rawText.length < 10) return { skipped: true as const };
+  if (rawText.length < 10) return { skipped: 'short' as const };
 
   const postId = firstId(messages);
+  // Story 26.3: không có giá / từ khóa cho thuê → bỏ qua, không tốn lượt AI (vẫn tính vào thống kê "Không phải tin cho thuê")
+  if (!looksLikeRental(rawText)) {
+    recordIngestion('NOT_RENTAL', 'TELEGRAM', ctx.chatId);
+    markMessageScraped(ctx.chatId, postId);
+    return { skipped: 'not_rental' as const };
+  }
   const username = ctx.entity?.username;
-  const result = await DedupService.processListing({
+  const result = await withBackgroundAi(() => DedupService.processListing({
     sourceType: 'TELEGRAM',
     sourceName: `${ctx.chatTitle} - ${ctx.targetSender}`,
     sourceUrl: username ? `https://t.me/${username}/${postId}` : undefined,
@@ -102,7 +114,7 @@ async function ingestPost(ctx: ChatContext, messages: any[]) {
     loadMediaUrls: () => uploadPhotos(ctx, messages),
     managerId: ctx.userId,
     sourceChatId: ctx.chatId,
-  });
+  }));
   markMessageScraped(ctx.chatId, postId);
   return { skipped: false as const, result };
 }
@@ -191,7 +203,8 @@ export class TelegramHarvestService {
       try {
         const outcome = await ingestPost(ctx, await completeAlbum(ctx, post));
         if (outcome.skipped) {
-          report({ level: 'info', text: `${step} Bỏ qua bài quá ngắn, không có mô tả`, percent });
+          const why = outcome.skipped === 'short' ? 'bài quá ngắn, không có mô tả' : 'không có giá / từ khóa cho thuê (không gọi AI)';
+          report({ level: 'info', text: `${step} Bỏ qua ${why}`, percent });
           continue;
         }
         const { result } = outcome;
@@ -208,6 +221,10 @@ export class TelegramHarvestService {
         await sleep(POST_GAP_MS);
       } catch (err: any) {
         // Bài lỗi KHÔNG được đánh dấu đã nạp → lần quét sau tự xử lý lại
+        if (STOP_SCRAPE_CODES.has(err?.code)) {
+          report({ level: 'warn', text: `${step} ${err.message} Các bài còn lại sẽ được xử lý ở lần quét sau.`, percent });
+          break;
+        }
         report({ level: 'error', text: `${step} Lỗi bóc tách AI: ${err?.message || 'lỗi không rõ'} (sẽ tự thử lại ở lần quét sau)`, percent });
       }
     }

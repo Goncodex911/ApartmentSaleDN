@@ -5,6 +5,9 @@ import { UserService } from '../users/user.service.js';
 import { SystemConfigService } from '../admin/system-config.service.js';
 import { outcomeOf, record } from '../health/service-health.js';
 import { handleForwardedPost } from './telegram-forward.service.js';
+import { recordIngestion } from './ingestion-event.model.js';
+import { looksLikeRental } from './rental-signal.js';
+import { withBackgroundAi } from './ai-budget.js';
 
 // Telegram gửi album thành NHIỀU message cùng media_group_id (mỗi message 1 ảnh, chỉ 1 message có caption).
 // Gom các message của album, chờ ALBUM_WAIT_MS kể từ ảnh cuối cùng rồi mới xử lý thành 1 bài đăng hoàn chỉnh.
@@ -143,26 +146,38 @@ export class TelegramService {
     const allowedChatIds = await SystemConfigService.allowedTelegramChats();
     if (allowedChatIds && !allowedChatIds.includes(String(chatId))) return;
 
-    // 1. Tải TOÀN BỘ ảnh của bài (bản độ phân giải cao nhất = phần tử cuối mảng photo) song song lên Cloudinary
+    // Story 26.3: tin không có giá / từ khóa cho thuê → bỏ qua trước khi tải ảnh và gọi AI
+    if (!looksLikeRental(rawText)) {
+      recordIngestion('NOT_RENTAL', 'TELEGRAM', String(chatId));
+      return;
+    }
+
+    // 1. Tải TOÀN BỘ ảnh của bài (bản độ phân giải cao nhất = phần tử cuối mảng photo) song song lên Cloudinary.
+    // Story 26.3: chỉ tải khi AI xác nhận là tin cho thuê (hết ngân sách AI / tin rác → không tốn Cloudinary)
     const photoFileIds: string[] = messages.flatMap((m) => (m.photo?.length ? [m.photo[m.photo.length - 1].file_id] : []));
-    const uploads = await Promise.allSettled(photoFileIds.map((fileId) => this.uploadPhoto(token, fileId)));
-    const mediaUrls = uploads.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
-    const failedCount = uploads.length - mediaUrls.length;
-    if (failedCount > 0) console.error(`⚠️ [Telegram Bot] Không tải được ${failedCount}/${uploads.length} ảnh của bài đăng`);
+    let mediaUrls: string[] = [];
+    const loadMediaUrls = async () => {
+      const uploads = await Promise.allSettled(photoFileIds.map((fileId) => this.uploadPhoto(token, fileId)));
+      mediaUrls = uploads.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+      const failedCount = uploads.length - mediaUrls.length;
+      if (failedCount > 0) console.error(`⚠️ [Telegram Bot] Không tải được ${failedCount}/${uploads.length} ảnh của bài đăng`);
+      return mediaUrls;
+    };
 
     // 2. Tìm Manager để gắn quyền sở hữu
     const managerId = await UserService.findDefaultManagerId();
 
     // 3. Đưa vào Pipeline bóc tách AI & Khử trùng lặp đa tầng
     const sourceName = first.chat.title || first.from?.first_name || 'Nhóm Telegram BĐS';
-    const result = await DedupService.processListing({
+    // Story 26.3: tính vào ngân sách AI của tin chạy nền (hết ngân sách / AI quá tải → bỏ qua tin này, ghi log)
+    const result = await withBackgroundAi(() => DedupService.processListing({
       sourceType: 'TELEGRAM',
       sourceName,
       rawText,
-      mediaUrls,
+      loadMediaUrls,
       managerId,
       sourceChatId: String(chatId),
-    });
+    }));
 
     // 4. Phản hồi thông báo kết quả
     if (!canReply || !result.isRentalListing) return;
