@@ -46,7 +46,10 @@ type Panel = 'account' | 'profile' | 'password' | 'quickPaste' | 'manualAdd' | '
  */
 export const AppShell: React.FC = () => {
   const navigate = useNavigate();
-  const adminArea = useLocation().pathname.startsWith('/admin'); // Story 16.1: khu Quản trị có menu riêng (AdminLayout)
+  const pathname = useLocation().pathname;
+  const adminArea = pathname.startsWith('/admin'); // Story 16.1: khu Quản trị có menu riêng (AdminLayout)
+  // Story 28.2: trang Thêm / Sửa khách có thanh đầu + nút Lưu riêng → ẩn thanh điều hướng chung
+  const focusPage = /^\/leads\/(new|[^/]+\/edit)$/.test(pathname);
   const { user, setUser } = useCurrentUser();
   const [panel, setPanel] = useState<Panel>(null);
   const isManager = user?.role === 'ADMIN' || user?.role === 'MANAGER';
@@ -97,7 +100,7 @@ export const AppShell: React.FC = () => {
       <Toaster position="top-center" theme="light" richColors closeButton />
       <TopProgressBar /> {/* Story 24.2 */}
       <div className="min-h-screen bg-slate-50">
-        <Navbar user={user} pendingCount={pendingCount} accountMenu={accountMenu} adminArea={adminArea} />
+        {!focusPage && <Navbar user={user} pendingCount={pendingCount} accountMenu={accountMenu} adminArea={adminArea} />}
         <Outlet />
         <LiveToast
           toast={liveUpdates.toast}
@@ -113,7 +116,7 @@ export const AppShell: React.FC = () => {
             <AppointmentAlarmModal preferences={user.reminderPreferences} />
           </Suspense>
         )}
-        {user && !adminArea && (
+        {user && !adminArea && !focusPage && (
           <BottomNav
             isManager={isManager}
             isAdmin={isAdmin}

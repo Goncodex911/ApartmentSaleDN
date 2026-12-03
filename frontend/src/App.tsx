@@ -40,6 +40,7 @@ const PageFallback: React.FC = () => {
 
 const PublicListingPage = lazyPage(() => import('./pages/PublicListingPage.js'), 'PublicListingPage');
 const LeadsPage = lazyPage(() => import('./pages/LeadsPage.js'), 'LeadsPage');
+const LeadFormPage = lazyPage(() => import('./pages/LeadFormPage.js'), 'LeadFormPage');
 const MapPage = lazyPage(() => import('./pages/MapPage.js'), 'MapPage'); // Story 23.1: trang Bản đồ riêng
 const SubmissionsPage = lazyPage(() => import('./pages/SubmissionsPage.js'), 'SubmissionsPage');
 const AdminDashboardPage = lazyPage(() => import('./pages/AdminDashboardPage.js'), 'AdminDashboardPage');
@@ -76,6 +77,8 @@ export const App: React.FC = () => {
           <Route path="/apartments" element={<ApartmentsPage />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/leads" element={<LeadsPage />} /> {/* Phễu khách hàng CRM (Story 6.1) */}
+          <Route path="/leads/new" element={<LeadFormPage />} /> {/* Thêm khách — trang riêng (Story 28.2) */}
+          <Route path="/leads/:id/edit" element={<LeadFormPage />} /> {/* Sửa khách (Story 28.2) */}
           <Route path="/submissions" element={<SubmissionsPage />} /> {/* Tin CTV đăng chờ duyệt (Story 8.6) */}
           {/* [ADMIN] Khu Quản trị (Story 16.1): khung + kiểm tra quyền tập trung trong AdminLayout */}
           <Route path="/admin" element={<AdminLayout />}>
