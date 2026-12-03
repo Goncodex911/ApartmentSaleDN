@@ -34,7 +34,7 @@ export const LeadMatchesSection: React.FC<{ leadId: string; onLeadUpdated?: (lea
       {failed && (
         <p className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50 text-xs text-rose-700">
           Không tải được căn phù hợp
-          <button type="button" onClick={load} className="h-9 px-3 rounded-lg bg-white font-semibold">Thử lại</button>
+          <button type="button" onClick={load} className="h-11 px-4 rounded-xl bg-white font-semibold cursor-pointer">Thử lại</button>
         </p>
       )}
       {matches?.length === 0 && <EmptyState compact title="Chưa có căn nào phù hợp từ 80%" description="Có căn mới hợp, bạn sẽ nhận thông báo." />}
@@ -47,7 +47,7 @@ export const LeadMatchesSection: React.FC<{ leadId: string; onLeadUpdated?: (lea
         >
           <div className="flex-1 min-w-0">
             <p className="font-semibold text-slate-800 truncate">{apartment.title}</p>
-            <p className="text-xs text-slate-500 truncate">{formatVnd(apartment.price)} · {reasons.join(' · ')}</p>
+            <p className="text-xs text-slate-600 truncate">{formatVnd(apartment.price)} · {reasons.join(' · ')}</p>
           </div>
           <ScoreBadge score={score} />
           <ChevronRight className="w-4 h-4 text-slate-600 shrink-0" aria-hidden />

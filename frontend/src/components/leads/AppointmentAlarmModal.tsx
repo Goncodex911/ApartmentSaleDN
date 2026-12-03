@@ -83,7 +83,7 @@ const AlarmDialog: React.FC<AlarmDialogProps> = ({ lead, remaining, preferences,
             <Check className="w-4 h-4" aria-hidden /> Đã nhận
           </button>
         </div>
-        {remaining > 0 && <p className="text-xs text-slate-500 text-center">Còn {remaining} lịch hẹn khác đang chờ</p>}
+        {remaining > 0 && <p className="text-xs text-slate-600 text-center">Còn {remaining} lịch hẹn khác đang chờ</p>}
       </AlertDialogContent>
     </AlertDialog>
   );
