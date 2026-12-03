@@ -1,12 +1,11 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, UserPlus, Users, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { Lead, LeadStage, leadApi } from '../api/leadApi.js';
 import { useLeads } from '../hooks/useLeads.js';
 import { LeadBoard } from '../components/leads/LeadBoard.js';
 import { LeadDetailModal } from '../components/leads/LeadDetailModal.js';
-import { LeadFormModal } from '../components/leads/LeadFormModal.js';
 import { LEAD_STAGES, STAGES_NEED_INPUT, filterLeads, stageLabel } from '../components/leads/leadStages.js';
 import { EmptyState } from '../components/ui/EmptyState.js';
 import { Button } from '../components/ui/Button.js';
@@ -24,8 +23,10 @@ const isStage = (value: string | null): value is LeadStage => LEAD_STAGES.some((
 export const LeadsPage: React.FC = () => {
   const { leads, status, reload, upsert, remove } = useLeads();
   const [openLead, setOpenLead] = useState<{ lead: Lead; pendingStage?: LeadStage } | null>(null);
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingLead, setEditingLead] = useState<Lead | null>(null);
+  const navigate = useNavigate();
+  // Story 28.2: Thêm / Sửa khách là trang riêng (không còn bảng trượt)
+  const addLead = () => navigate('/leads/new');
+  const editLead = (lead: Lead) => navigate(`/leads/${lead._id}/edit`);
   const [query, setQuery] = useState('');
   const [params, setParams] = useSearchParams();
   const openLeadId = params.get('openLeadId');
@@ -102,7 +103,7 @@ export const LeadsPage: React.FC = () => {
           icon={Users}
           title="Chưa có khách hàng nào"
           description='Bấm "Thêm khách" để ghi nhận khách, hoặc gửi link xem phòng — khách chat với trợ lý AI sẽ tự xuất hiện ở đây.'
-          action={<Button icon={UserPlus} onClick={() => setIsFormOpen(true)}>Thêm khách</Button>}
+          action={<Button icon={UserPlus} onClick={addLead}>Thêm khách</Button>}
         />
       );
     }
@@ -128,7 +129,7 @@ export const LeadsPage: React.FC = () => {
         onStageChange={(next) => setParam('stage', next === 'NEW' ? null : next)}
         onOpen={(lead) => setOpenLead({ lead })}
         onMove={moveLead}
-        onEdit={setEditingLead}
+        onEdit={editLead}
       />
     );
   };
@@ -143,7 +144,7 @@ export const LeadsPage: React.FC = () => {
               <h1 className="text-xl font-bold tracking-tight text-slate-900">Khách hàng</h1>
               <p className="text-sm text-slate-600 tabular-nums">{status === 'ready' ? `${leads.length} khách` : ' '}</p>
             </div>
-            <Button icon={UserPlus} onClick={() => setIsFormOpen(true)} className="shrink-0 whitespace-nowrap">
+            <Button icon={UserPlus} onClick={addLead} className="shrink-0 whitespace-nowrap">
               Thêm khách
             </Button>
           </div>
@@ -187,15 +188,13 @@ export const LeadsPage: React.FC = () => {
           pendingStage={openLead.pendingStage}
           onClose={() => setOpenLead(null)}
           onUpdated={upsert}
-          onEdit={() => setEditingLead(leads.find((item) => item._id === openLead.lead._id) ?? openLead.lead)}
+          onEdit={() => editLead(openLead.lead)}
           onDeleted={(leadId) => {
             remove(leadId);
             setOpenLead(null);
           }}
         />
       )}
-      {isFormOpen && <LeadFormModal onClose={() => setIsFormOpen(false)} onSaved={(lead) => { upsert(lead); setIsFormOpen(false); }} />}
-      {editingLead && <LeadFormModal key={editingLead._id} lead={editingLead} onClose={() => setEditingLead(null)} onSaved={(lead) => { upsert(lead); setEditingLead(null); }} />}
     </>
   );
 };
