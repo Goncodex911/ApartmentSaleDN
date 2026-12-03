@@ -1,70 +1,120 @@
 import React from 'react';
-import { Lead } from '../../api/leadApi.js';
-import { summarizeRequirements, formatDateTime } from './leadStages.js';
-import { Phone, Bot, CalendarClock, MessageSquareText } from 'lucide-react';
+import { Bot, CalendarClock, MessageSquareText, MoreHorizontal, Pencil, Phone } from 'lucide-react';
+import { Lead, LeadStage } from '../../api/leadApi.js';
+import { LEAD_STAGES, formatDateTime, initialsOf, stageOf, summarizeRequirements } from './leadStages.js';
 import { countdownText, hasOpenAppointment, minutesUntil } from '../../utils/appointments.js';
+import { timeAgo } from '../../utils/format.js';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/shadcn/dropdown-menu';
 
 interface LeadCardProps {
   lead: Lead;
   now: number;
   onOpen: (lead: Lead) => void;
-  onDragStart: (leadId: string) => void;
+  onMove: (lead: Lead, stage: LeadStage) => void;
+  onEdit: (lead: Lead) => void;
+  onDragStart?: (leadId: string) => void; // Chỉ Kanban máy tính
 }
 
-// Thẻ khách: chạm để mở chi tiết (điện thoại), kéo-thả sang cột khác (máy tính, HTML5 Drag & Drop)
-export const LeadCard: React.FC<LeadCardProps> = ({ lead, now, onOpen, onDragStart }) => {
+const menuItemClass = 'min-h-[44px] gap-2 text-sm cursor-pointer';
+
+/**
+ * Thẻ khách (Story 28.1 AC3): cả thẻ là nút mở chi tiết (dùng được bằng bàn phím), nút ⋯ đổi giai đoạn / gọi / sửa
+ * 1 chạm — thay kéo-thả trên điện thoại (HTML5 drag & drop không chạy với cảm ứng).
+ */
+export const LeadCard: React.FC<LeadCardProps> = ({ lead, now, onOpen, onMove, onEdit, onDragStart }) => {
+  const stage = stageOf(lead.stage);
   const summary = summarizeRequirements(lead.requirements);
-  // Story 27.2 AC4: còn ≤ 60 phút → hổ phách "Còn 25 phút"; quá giờ chưa xong → đỏ "Quá giờ hẹn"
-  const minutesLeft = hasOpenAppointment(lead) ? minutesUntil(lead.viewingAt!, now) : null;
   const latestNote = lead.notes[0];
+  // Story 27.2 AC4: còn ≤ 60 phút → hổ phách; quá giờ chưa xong → đỏ
+  const minutesLeft = hasOpenAppointment(lead) ? minutesUntil(lead.viewingAt!, now) : null;
 
   return (
-    <div
-      draggable
+    <article
+      draggable={Boolean(onDragStart)}
       onDragStart={(e) => {
         e.dataTransfer.setData('text/plain', lead._id);
-        onDragStart(lead._id);
+        onDragStart?.(lead._id);
       }}
-      onClick={() => onOpen(lead)}
-      className="p-3 bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md cursor-pointer active:scale-[0.99] transition-all space-y-1.5"
+      className="relative rounded-2xl bg-white border border-slate-200 shadow-sm transition-shadow duration-200 hover:shadow-md"
     >
-      <div className="flex items-start justify-between gap-2">
-        <p className="font-semibold text-sm text-slate-800 truncate">{lead.name}</p>
-        {lead.source === 'AI_CHAT' && (
-          <span className="shrink-0 flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-700">
-            <Bot className="w-3 h-3" /> AI
+      <button
+        type="button"
+        onClick={() => onOpen(lead)}
+        className="w-full flex gap-3 p-3 pr-12 text-left rounded-2xl cursor-pointer transition-transform duration-100 active:scale-[0.98] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      >
+        <span aria-hidden className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-sm font-bold ${stage.avatar}`}>
+          {initialsOf(lead.name)}
+        </span>
+        <span className="flex-1 min-w-0 space-y-1">
+          <span className="flex items-center gap-1.5">
+            <span className="text-base font-semibold text-slate-900 truncate">{lead.name}</span>
+            {lead.source === 'AI_CHAT' && (
+              <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 rounded-md bg-violet-100 text-violet-800 text-xs font-bold">
+                <Bot className="w-3.5 h-3.5" aria-hidden /> AI
+              </span>
+            )}
           </span>
-        )}
-      </div>
-
-      {lead.phone && (
-        <a
-          href={`tel:${lead.phone}`}
-          onClick={(e) => e.stopPropagation()}
-          className="flex items-center gap-1 text-xs text-emerald-700 font-medium w-fit"
-        >
-          <Phone className="w-3.5 h-3.5" /> {lead.phone}
-        </a>
-      )}
-
-      {summary && <p className="text-xs text-slate-600 line-clamp-2">{summary}</p>}
-
-      {lead.stage === 'VIEWING' && lead.viewingAt && (
-        <p className="flex items-center gap-1 text-xs font-semibold text-amber-700">
-          <CalendarClock className="w-3.5 h-3.5" /> {formatDateTime(lead.viewingAt)}
-          {minutesLeft !== null && minutesLeft < 0 && <span className="ml-1 px-1.5 rounded bg-rose-100 text-rose-700">Quá giờ hẹn</span>}
-          {minutesLeft !== null && minutesLeft >= 0 && minutesLeft <= 60 && (
-            <span className="ml-1 px-1.5 rounded bg-amber-100 text-amber-800">{countdownText(lead.viewingAt, now)}</span>
+          <span className="block text-sm text-slate-600 truncate">
+            {lead.phone ? `${lead.phone} · ` : ''}
+            {timeAgo(lead.lastActivityAt)}
+          </span>
+          {summary && <span className="block text-sm text-slate-700 line-clamp-2">{summary}</span>}
+          {lead.stage === 'VIEWING' && lead.viewingAt && (
+            <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-amber-900">
+              <CalendarClock className="w-4 h-4" aria-hidden /> {formatDateTime(lead.viewingAt)}
+              {minutesLeft !== null && minutesLeft < 0 && <span className="px-1.5 rounded-md bg-rose-100 text-rose-800 text-xs">Quá giờ hẹn</span>}
+              {minutesLeft !== null && minutesLeft >= 0 && minutesLeft <= 60 && (
+                <span className="px-1.5 rounded-md bg-amber-100 text-amber-900 text-xs">{countdownText(lead.viewingAt, now)}</span>
+              )}
+            </span>
           )}
-        </p>
-      )}
-      {lead.stage === 'LOST' && lead.lostReason && <p className="text-xs text-slate-500 italic line-clamp-1">{lead.lostReason}</p>}
+          {lead.stage === 'LOST' && lead.lostReason && <span className="block text-sm text-slate-600 italic line-clamp-1">{lead.lostReason}</span>}
+          {latestNote && (
+            <span className="flex items-center gap-1.5 text-sm text-slate-600">
+              <MessageSquareText className="w-4 h-4 shrink-0" aria-hidden />
+              <span className="truncate">{latestNote.content}</span>
+            </span>
+          )}
+        </span>
+      </button>
 
-      {latestNote && (
-        <p className="flex items-center gap-1 text-xs text-slate-600 line-clamp-1">
-          <MessageSquareText className="w-3.5 h-3.5 shrink-0" aria-hidden /> {latestNote.content}
-        </p>
-      )}
-    </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={`Thao tác với khách ${lead.name}`}
+            className="absolute top-1 right-1 w-11 h-11 flex items-center justify-center rounded-xl text-slate-600 cursor-pointer hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            <MoreHorizontal className="w-5 h-5" aria-hidden />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuLabel className="text-xs text-slate-600">Chuyển sang giai đoạn</DropdownMenuLabel>
+          {LEAD_STAGES.filter((item) => item.key !== lead.stage).map((item) => (
+            <DropdownMenuItem key={item.key} onSelect={() => onMove(lead, item.key)} className={menuItemClass}>
+              <span aria-hidden className={`w-3 h-3 rounded-full ${item.avatar}`} /> {item.label}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          {lead.phone && (
+            <DropdownMenuItem asChild className={menuItemClass}>
+              <a href={`tel:${lead.phone}`}>
+                <Phone className="w-4 h-4" aria-hidden /> Gọi {lead.phone}
+              </a>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={() => onEdit(lead)} className={menuItemClass}>
+            <Pencil className="w-4 h-4" aria-hidden /> Sửa thông tin
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </article>
   );
 };

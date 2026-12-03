@@ -1,45 +1,48 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Search, UserPlus, Users, WifiOff } from 'lucide-react';
+import { toast } from 'sonner';
 import { Lead, LeadStage, leadApi } from '../api/leadApi.js';
 import { useLeads } from '../hooks/useLeads.js';
-import { LeadCard } from '../components/leads/LeadCard.js';
+import { LeadBoard } from '../components/leads/LeadBoard.js';
 import { LeadDetailModal } from '../components/leads/LeadDetailModal.js';
 import { LeadFormModal } from '../components/leads/LeadFormModal.js';
-import { LEAD_STAGES, STAGES_NEED_INPUT } from '../components/leads/leadStages.js';
-import { Users, UserPlus, WifiOff } from 'lucide-react';
-import { Input } from '../components/ui/Input.js';
-import { toast } from 'sonner';
+import { LEAD_STAGES, STAGES_NEED_INPUT, filterLeads, stageLabel } from '../components/leads/leadStages.js';
+import { EmptyState } from '../components/ui/EmptyState.js';
+import { Button } from '../components/ui/Button.js';
+import { fieldClass } from '../components/ui/Input.js';
 import { useApp } from '../components/layout/AppShell.js';
 import { Tabs, TabsList, TabsTrigger } from '@/components/shadcn/tabs';
 import { groupAppointments, useNow } from '../utils/appointments.js';
-import { formatTime } from '../components/leads/leadStages.js';
 
-// Tab Lịch hẹn tải lười → không làm nặng bảng Kanban (Story 27.2)
+// Tab Lịch hẹn tải lười → không làm nặng bảng khách (Story 27.2)
 const AppointmentList = lazy(() => import('../components/leads/AppointmentList.js'));
-type LeadsView = 'kanban' | 'appointments';
-import { EmptyState } from '../components/ui/EmptyState.js';
-import { Button } from '../components/ui/Button.js';
 
-// Bảng Kanban phễu khách hàng (Story 6.1): cột cuộn ngang trên điện thoại, kéo-thả trên máy tính
+const isStage = (value: string | null): value is LeadStage => LEAD_STAGES.some((item) => item.key === value);
+
+// Trang Khách hàng (Story 6.1, làm lại giao diện Story 28.1): đầu trang dính kính mờ + phễu khách / lịch hẹn
 export const LeadsPage: React.FC = () => {
   const { leads, status, reload, upsert, remove } = useLeads();
   const [openLead, setOpenLead] = useState<{ lead: Lead; pendingStage?: LeadStage } | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [dropError, setDropError] = useState('');
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [query, setQuery] = useState('');
   const [params, setParams] = useSearchParams();
   const openLeadId = params.get('openLeadId');
   const pushAction = params.get('action'); // Story 27.5: bấm nút trên thông báo đẩy (snooze | ack)
   const snoozeMinutes = useApp().user?.reminderPreferences?.snoozeMinutes ?? 10;
-  const view: LeadsView = params.get('view') === 'appointments' ? 'appointments' : 'kanban';
+  const view = params.get('view') === 'appointments' ? 'appointments' : 'kanban';
+  const stageParam = params.get('stage');
+  const stage: LeadStage = isStage(stageParam) ? stageParam : 'NEW';
   const now = useNow();
-  const todayAppointments = groupAppointments(leads, now).today;
-  const setView = (next: string) =>
+  const todayCount = groupAppointments(leads, now).today.length;
+  const visibleLeads = filterLeads(leads, query);
+
+  // Ghi 1 tham số lên URL (replace → không làm dài lịch sử nút Back)
+  const setParam = (key: string, value: string | null) =>
     setParams((current) => {
-      if (next === 'appointments') current.set('view', next);
-      else current.delete('view');
+      if (value) current.set(key, value);
+      else current.delete(key);
       return current;
     }, { replace: true });
 
@@ -64,35 +67,26 @@ export const LeadsPage: React.FC = () => {
     }, { replace: true });
   }, [openLeadId, pushAction, snoozeMinutes, status, leads, setParams, upsert]);
 
-  // Tìm theo tên / SĐT (bỏ dấu cách trong SĐT)
-  const keyword = query.trim().toLowerCase();
-  const visibleLeads = keyword
-    ? leads.filter((lead) => lead.name.toLowerCase().includes(keyword) || lead.phone?.replace(/s/g, '').includes(keyword.replace(/s/g, '')))
-    : leads;
-
-  // Thả thẻ vào cột: cột cần thêm thông tin (Hẹn xem / Đã cọc / Hủy) → mở Modal, còn lại chuyển ngay
-  const handleDrop = async (stage: LeadStage) => {
-    const lead = leads.find((item) => item._id === draggingId);
-    setDraggingId(null);
-    if (!lead || lead.stage === stage) return;
-    if (STAGES_NEED_INPUT.includes(stage)) {
-      setOpenLead({ lead, pendingStage: stage });
+  // Đổi giai đoạn (nút ⋯ hoặc kéo-thả): Hẹn xem / Đã cọc / Hủy cần nhập thêm → mở chi tiết, còn lại chuyển ngay
+  const moveLead = async (lead: Lead, target: LeadStage) => {
+    if (STAGES_NEED_INPUT.includes(target)) {
+      setOpenLead({ lead, pendingStage: target });
       return;
     }
     try {
-      setDropError('');
-      upsert(await leadApi.changeStage(lead._id, { stage }));
+      upsert(await leadApi.changeStage(lead._id, { stage: target }));
+      toast.success(`Đã chuyển ${lead.name} sang "${stageLabel(target)}"`);
     } catch (err: any) {
-      setDropError(err.response?.data?.message || 'Không chuyển được giai đoạn, vui lòng thử lại');
+      toast.error(err.response?.data?.message || 'Không chuyển được giai đoạn, vui lòng thử lại');
     }
   };
 
-  const renderBoard = () => {
+  const renderBody = () => {
     if (status === 'loading') {
       return (
-        <div className="flex gap-3 overflow-hidden" aria-busy="true" aria-label="Đang tải khách hàng">
-          {LEAD_STAGES.map((stage) => (
-            <div key={stage.key} className="skeleton w-[80vw] sm:w-72 shrink-0 h-64 rounded-2xl" />
+        <div className="space-y-2" aria-busy="true" aria-label="Đang tải khách hàng">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="skeleton h-24 rounded-2xl" />
           ))}
         </div>
       );
@@ -126,62 +120,65 @@ export const LeadsPage: React.FC = () => {
       );
     }
     return (
-      <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-3 -mx-4 px-4 scrollbar-none">
-        {LEAD_STAGES.map((stage) => {
-          const items = visibleLeads.filter((lead) => lead.stage === stage.key);
-          return (
-            <section
-              key={stage.key}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => handleDrop(stage.key)}
-              className={`w-[80vw] sm:w-72 shrink-0 snap-start rounded-2xl bg-slate-100/80 p-2.5 flex flex-col max-h-[calc(100vh-12rem)] ${
-                draggingId ? 'ring-2 ring-indigo-200' : ''
-              }`}
-            >
-              <h2 className={`mb-2 px-2.5 py-1.5 rounded-lg border-l-4 text-xs font-bold uppercase flex justify-between ${stage.accent}`}>
-                {stage.label} <span>{items.length}</span>
-              </h2>
-              <div className="space-y-2 overflow-y-auto">
-                {items.map((lead) => (
-                  <LeadCard key={lead._id} lead={lead} now={now} onOpen={(item) => setOpenLead({ lead: item })} onDragStart={setDraggingId} />
-                ))}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+      <LeadBoard
+        leads={visibleLeads}
+        query={query}
+        now={now}
+        stage={stage}
+        onStageChange={(next) => setParam('stage', next === 'NEW' ? null : next)}
+        onOpen={(lead) => setOpenLead({ lead })}
+        onMove={moveLead}
+        onEdit={setEditingLead}
+      />
     );
   };
 
   return (
     <>
-      <main className="max-w-7xl mx-auto px-4 pt-4 pb-app space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Khách hàng</h1>
-            <p className="text-sm text-slate-500">{leads.length} khách</p>
+      {/* Story 28.1 AC1: đầu trang dính ngay dưới thanh điều hướng, nền kính mờ — nội dung cuộn bên dưới */}
+      <div className="glass-bar sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 border-b border-slate-200/70">
+        <div className="max-w-7xl mx-auto px-4 py-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold tracking-tight text-slate-900">Khách hàng</h1>
+              <p className="text-sm text-slate-600 tabular-nums">{status === 'ready' ? `${leads.length} khách` : ' '}</p>
+            </div>
+            <Button icon={UserPlus} onClick={() => setIsFormOpen(true)} className="shrink-0 whitespace-nowrap">
+              Thêm khách
+            </Button>
           </div>
-          <Button onClick={() => setIsFormOpen(true)} className="shrink-0 whitespace-nowrap">Thêm khách</Button>
+          {leads.length > 0 && (
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" aria-hidden />
+                <input
+                  type="search"
+                  aria-label="Tìm khách theo tên hoặc SĐT"
+                  placeholder="Tìm theo tên hoặc SĐT"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className={`${fieldClass} pl-10`}
+                />
+              </div>
+              <Tabs value={view} onValueChange={(next) => setParam('view', next === 'appointments' ? next : null)}>
+                <TabsList aria-label="Chế độ xem khách hàng" className="h-11 w-full sm:w-auto">
+                  <TabsTrigger value="kanban" className="flex-1 min-h-[40px] px-4 cursor-pointer">Phễu khách</TabsTrigger>
+                  <TabsTrigger value="appointments" className="flex-1 min-h-[40px] px-4 gap-1.5 cursor-pointer">
+                    Lịch hẹn
+                    {todayCount > 0 && (
+                      <span aria-label={`${todayCount} lịch hẹn hôm nay`} className="min-w-[1.25rem] px-1 rounded-full bg-amber-500 text-white text-xs font-bold tabular-nums">
+                        {todayCount}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+          )}
         </div>
-        {todayAppointments.length > 0 && (
-          <button type="button" onClick={() => setView('appointments')} className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-left text-sm text-amber-900">
-            <strong>Hôm nay: {todayAppointments.length} lịch hẹn</strong> · Sắp tới: {formatTime(todayAppointments[0].viewingAt!)} {todayAppointments[0].name}
-          </button>
-        )}
-        {leads.length > 0 && (
-          <Tabs value={view} onValueChange={setView}>
-            <TabsList aria-label="Chế độ xem khách hàng" className="h-11">
-              <TabsTrigger value="kanban" className="min-h-[40px] px-4">Kanban</TabsTrigger>
-              <TabsTrigger value="appointments" className="min-h-[40px] px-4">Lịch hẹn</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        )}
-        {leads.length > 0 && (
-          <Input type="search" aria-label="Tìm khách theo tên hoặc SĐT" placeholder="Tìm theo tên hoặc SĐT" value={query} onChange={(e) => setQuery(e.target.value)} />
-        )}
-        {dropError && <p className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs">{dropError}</p>}
-        {renderBoard()}
-      </main>
+      </div>
+
+      <main className="max-w-7xl mx-auto px-4 pt-3 pb-app">{renderBody()}</main>
 
       {openLead && (
         <LeadDetailModal

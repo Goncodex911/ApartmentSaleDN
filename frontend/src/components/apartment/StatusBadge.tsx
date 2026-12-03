@@ -1,184 +1,234 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { apartmentApi, LeaseInput } from '../../api/apartmentApi.js';
 import { LeaseFormSheet } from './LeaseFormSheet.js';
-import { ChevronDown, CheckCircle2, Clock, AlertCircle, Ban } from 'lucide-react';
-import { STATUS_STYLE } from '../../utils/statusStyle.js';
-import { fieldClass } from '../ui/Input.js';
+import { STATUS_ORDER, STATUS_STYLE } from '../../utils/statusStyle.js';
+import { animateSpring, prefersReducedMotion, rubberband } from '../../utils/spring.js';
+import { nearestSegment } from '../../utils/statusSlider.js';
+import { Button } from '../ui/Button.js';
+import { Input } from '../ui/Input.js';
+
+type Status = 'AVAILABLE' | 'UPCOMING' | 'DEPOSITED' | 'RENTED';
 
 interface StatusBadgeProps {
   apartmentId: string;
-  status: 'AVAILABLE' | 'UPCOMING' | 'DEPOSITED' | 'RENTED';
+  status: Status;
   availableDate?: string;
   canEdit: boolean; // Chỉ Manager hoặc Admin mới đổi được trạng thái
-  onStatusUpdated?: (newStatus: 'AVAILABLE' | 'UPCOMING' | 'DEPOSITED' | 'RENTED', newDate?: string) => void;
+  onStatusUpdated?: (newStatus: Status, newDate?: string) => void;
 }
 
-export const StatusBadge: React.FC<StatusBadgeProps> = ({
-  apartmentId,
-  status,
-  availableDate,
-  canEdit,
-  onStatusUpdated,
-}) => {
-  const [currentStatus, setCurrentStatus] = useState(status);
-  const [isOpen, setIsOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [leaseOpen, setLeaseOpen] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(
-    availableDate ? new Date(availableDate).toISOString().split('T')[0] : ''
-  );
-  const popoverRef = useRef<HTMLDivElement>(null);
-  useEffect(() => setCurrentStatus(status), [status]); // Trạng thái đổi từ máy khác (Story 11.4)
+const TAP_SLOP_PX = 6; // Dịch ít hơn → coi là chạm, không phải kéo
+const toDateInput = (iso?: string) => (iso ? new Date(iso).toISOString().split('T')[0] : '');
+const upcomingText = (date?: string) => (date ? `Trống từ ${new Date(date).toLocaleDateString('vi-VN')}` : '');
 
-  // Đóng popover khi click ra ngoài
+/**
+ * Đổi trạng thái căn (Story 2.2 → 28.1 AC7): thanh trượt 4 ô "Trống | Sắp trống | Đã cọc | Đã thuê".
+ * Chạm 1 ô = đổi ngay; hoặc kéo nút bám tay 1:1, thả ra chạy lò xo về ô gần nhất (có tính quán tính).
+ * Sắp trống cần ngày, Đã thuê mở form hợp đồng — bấm Hủy thì nút trượt về chỗ cũ. Đổi xong có "Hoàn tác" 5 giây.
+ */
+export const StatusBadge: React.FC<StatusBadgeProps> = ({ apartmentId, status, availableDate, canEdit, onStatusUpdated }) => {
+  const [current, setCurrent] = useState({ status, date: toDateInput(availableDate) });
+  const [position, setPositionState] = useState(STATUS_ORDER.indexOf(status)); // Đơn vị: ô (0..3), số lẻ khi đang kéo
+  const positionRef = useRef(position); // Vị trí đang hiện — lò xo / cử chỉ luôn bắt đầu từ đây
+  const [pending, setPending] = useState<'UPCOMING' | 'RENTED' | null>(null);
+  const [upcomingDate, setUpcomingDate] = useState(current.date);
+  const [saving, setSaving] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const stopSpring = useRef<() => void>();
+  const gesture = useRef<{ startX: number; startPos: number; onThumb: boolean; moved: boolean; samples: { x: number; t: number }[] } | null>(null);
+
+  const setPosition = (value: number) => {
+    positionRef.current = value;
+    setPositionState(value);
+  };
+  // Đo theo vùng bên trong thanh (bỏ viền 1px + đệm 4px mỗi bên) — khớp đúng 4 ô của grid
+  const segmentWidth = () => ((trackRef.current?.clientWidth ?? 8) - 8) / STATUS_ORDER.length;
+  const localX = (e: React.PointerEvent<HTMLDivElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left - 5;
+
+  // Chạy lò xo từ vị trí đang hiện → ô đích; giảm chuyển động thì nhảy thẳng
+  const glideTo = (index: number, velocityPxPerMs = 0) => {
+    stopSpring.current?.();
+    const width = segmentWidth();
+    if (width <= 0 || prefersReducedMotion()) return setPosition(index);
+    stopSpring.current = animateSpring(positionRef.current * width, index * width, velocityPxPerMs, (px) => setPosition(px / width), undefined, 0.3);
+  };
+
+  // Trạng thái đổi từ máy khác (Story 11.4)
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-        setShowDatePicker(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    setCurrent({ status, date: toDateInput(availableDate) });
+    if (!gesture.current) glideTo(STATUS_ORDER.indexOf(status));
+  }, [status, availableDate]);
+  useEffect(() => () => stopSpring.current?.(), []);
 
-  const save = async (newStatus: 'AVAILABLE' | 'UPCOMING' | 'DEPOSITED' | 'RENTED', date?: string, lease?: LeaseInput) => {
-    setLoading(true);
+  const save = async (next: Status, date?: string, lease?: LeaseInput, isUndo = false) => {
+    const previous = current;
+    setSaving(true);
     try {
-      await apartmentApi.updateStatus(apartmentId, {
-        status: newStatus,
-        availableDate: date ? new Date(date).toISOString() : undefined,
-        lease,
-      });
-      setCurrentStatus(newStatus);
-      setIsOpen(false);
-      setShowDatePicker(false);
-      setLeaseOpen(false);
-      onStatusUpdated?.(newStatus, date);
+      await apartmentApi.updateStatus(apartmentId, { status: next, availableDate: date ? new Date(date).toISOString() : undefined, lease });
+      setCurrent({ status: next, date: date ?? '' });
+      setPending(null);
+      glideTo(STATUS_ORDER.indexOf(next));
+      onStatusUpdated?.(next, date);
+      if (!isUndo) {
+        toast.success(`Đã đổi sang "${STATUS_STYLE[next].label}"`, {
+          duration: 5000,
+          action: { label: 'Hoàn tác', onClick: () => save(previous.status, previous.date || undefined, undefined, true) },
+        });
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Lỗi cập nhật trạng thái');
+      glideTo(STATUS_ORDER.indexOf(previous.status));
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  const handleUpdate = async (newStatus: 'AVAILABLE' | 'UPCOMING' | 'DEPOSITED' | 'RENTED', date?: string) => {
-    if (newStatus === 'UPCOMING' && !date) {
-      setShowDatePicker(true);
-      return;
-    }
-    // Story 11.5: Đã cho thuê → nhập hợp đồng để hệ thống nhắc tái ký (có thể Bỏ qua)
-    if (newStatus === 'RENTED') {
-      setIsOpen(false);
-      setLeaseOpen(true);
-      return;
-    }
-    await save(newStatus, date).catch((err) => toast.error(err.response?.data?.message || 'Lỗi cập nhật trạng thái'));
+  // Chọn 1 ô: Sắp trống / Đã thuê cần nhập thêm, ô khác lưu ngay
+  const choose = (index: number, velocityPxPerMs = 0) => {
+    const next = STATUS_ORDER[index];
+    glideTo(index, velocityPxPerMs);
+    if (next === current.status && next !== 'UPCOMING') return setPending(null);
+    if (next === 'UPCOMING' || next === 'RENTED') return setPending(next); // Chọn lại Sắp trống = đổi ngày
+    setPending(null);
+    save(next);
   };
 
-  // Story 12.1: màu lấy từ STATUS_STYLE (trước đây Sắp trống / Đã cọc bị ngược màu so với thẻ căn và bản đồ)
-  const STATUS_LABEL = {
-    AVAILABLE: 'Trống ở ngay',
-    UPCOMING: availableDate ? `Sắp trống (${new Date(availableDate).toLocaleDateString('vi-VN')})` : 'Sắp trống',
-    DEPOSITED: 'Đang giữ cọc',
-    RENTED: 'Đã cho thuê',
+  const cancelPending = () => {
+    setPending(null);
+    glideTo(STATUS_ORDER.indexOf(current.status));
   };
-  const config = { label: STATUS_LABEL[currentStatus], badgeClass: STATUS_STYLE[currentStatus].soft, dotClass: STATUS_STYLE[currentStatus].dot };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (saving || e.button !== 0) return;
+    stopSpring.current?.(); // Chụp lại giữa chừng: kéo tiếp từ chỗ nút đang đứng
+    const width = segmentWidth();
+    const x = localX(e);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    gesture.current = {
+      startX: e.clientX,
+      startPos: positionRef.current,
+      onThumb: x >= positionRef.current * width && x <= (positionRef.current + 1) * width,
+      moved: false,
+      samples: [{ x: e.clientX, t: e.timeStamp }],
+    };
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    if (!g) return;
+    const dx = e.clientX - g.startX;
+    if (!g.moved && Math.abs(dx) < TAP_SLOP_PX) return;
+    g.moved = true;
+    g.samples = [...g.samples.slice(-4), { x: e.clientX, t: e.timeStamp }];
+    if (!g.onThumb) return; // Kéo từ ô khác: chỉ chọn ô nơi thả tay
+    const width = segmentWidth();
+    const max = (STATUS_ORDER.length - 1) * width;
+    const raw = g.startPos * width + dx;
+    // Quá 2 đầu → đi chậm dần như dây chun thay vì dừng cứng
+    const px = raw < 0 ? rubberband(raw, width) : raw > max ? max + rubberband(raw - max, width) : raw;
+    setPosition(px / width);
+  };
+
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g) return;
+    const width = segmentWidth();
+    const x = localX(e);
+    const underFinger = Math.min(STATUS_ORDER.length - 1, Math.max(0, Math.floor(x / width)));
+    if (!g.moved || !g.onThumb) return choose(underFinger);
+    const first = g.samples[0];
+    const last = g.samples[g.samples.length - 1];
+    // Dừng tay > 80ms rồi mới thả → không còn quán tính
+    const velocity = last.t > first.t && e.timeStamp - last.t < 80 ? (last.x - first.x) / (last.t - first.t) : 0;
+    choose(nearestSegment(positionRef.current * width, velocity, width, STATUS_ORDER.length), velocity);
+  };
+
+  // Bàn phím: mũi tên trái / phải đổi ô (radiogroup chuẩn)
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step || saving) return;
+    e.preventDefault();
+    const index = Math.min(STATUS_ORDER.length - 1, Math.max(0, STATUS_ORDER.indexOf(pending ?? current.status) + step));
+    choose(index);
+    (e.currentTarget.parentElement?.children[index + 1] as HTMLElement | undefined)?.focus(); // +1: bỏ qua nút trượt
+  };
+
+  if (!canEdit) {
+    const style = STATUS_STYLE[current.status];
+    return (
+      <span className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-sm font-semibold ${style.soft}`}>
+        <span className={`w-2 h-2 rounded-full ${style.dot}`} aria-hidden />
+        {current.status === 'UPCOMING' && current.date ? upcomingText(current.date) : style.label}
+      </span>
+    );
+  }
+
+  const activeIndex = Math.min(STATUS_ORDER.length - 1, Math.max(0, Math.round(position)));
+  const checked = pending ?? current.status;
 
   return (
-    <div className="relative inline-block text-left" ref={popoverRef}>
-      <button
-        type="button"
-        disabled={!canEdit || loading}
-        onClick={() => canEdit && setIsOpen(!isOpen)}
-        title={canEdit ? 'Nhấn để đổi nhanh trạng thái phòng (1-Click)' : undefined}
-        className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full text-xs font-semibold border transition-shadow ${
-          config.badgeClass
-        } ${canEdit ? 'cursor-pointer hover:shadow-sm' : 'cursor-default'} ${loading ? 'opacity-60' : ''}`}
+    <div className="w-full max-w-md space-y-2">
+      <div
+        ref={trackRef}
+        role="radiogroup"
+        aria-label="Trạng thái phòng"
+        aria-busy={saving || undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          gesture.current = null;
+          glideTo(STATUS_ORDER.indexOf(checked));
+        }}
+        className={`relative grid grid-cols-4 h-11 p-1 rounded-full bg-slate-100 border border-slate-200 select-none touch-pan-y cursor-pointer ${saving ? 'opacity-60' : ''}`}
       >
-        <span className={`w-2 h-2 rounded-full ${config.dotClass}`} aria-hidden />
-        <span>{config.label}</span>
-        {canEdit && <ChevronDown className="w-3 h-3 opacity-60 ml-0.5" />}
-      </button>
+        {/* Nút trượt: chỉ đổi transform → mượt 60fps; màu theo ô đang nằm dưới */}
+        <span
+          aria-hidden
+          className={`absolute top-1 bottom-1 left-1 rounded-full shadow-sm transition-colors duration-150 ${STATUS_STYLE[STATUS_ORDER[activeIndex]].solid}`}
+          style={{ width: 'calc((100% - 0.5rem) / 4)', transform: `translateX(${position * 100}%)` }}
+        />
+        {STATUS_ORDER.map((key, index) => (
+          <button
+            key={key}
+            type="button"
+            role="radio"
+            aria-checked={checked === key}
+            tabIndex={checked === key ? 0 : -1}
+            disabled={saving}
+            onKeyDown={onKeyDown}
+            onClick={(e) => e.detail === 0 && choose(index)} // Chỉ nhận Enter / Space; chạm & chuột đã xử lý ở pointerup
+            className={`relative z-10 rounded-full text-sm font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
+              index === activeIndex ? STATUS_STYLE[key].solid.split(' ')[1] : 'text-slate-700'
+            }`}
+          >
+            {STATUS_STYLE[key].label}
+          </button>
+        ))}
+      </div>
 
-      {/* Popover Đổi Trạng thái 1-Click (Story 2.2) */}
-      {isOpen && (
-        <div className="absolute left-0 mt-2 w-64 rounded-xl bg-white shadow-xl border border-slate-200 z-50 p-2 animate-in fade-in slide-in-from-top-1">
-          <div className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider px-2 py-1 mb-1">
-            Đổi trạng thái phòng (1-Click)
-          </div>
+      {current.status === 'UPCOMING' && current.date && pending !== 'UPCOMING' && <p className="text-sm text-amber-900">{upcomingText(current.date)}</p>}
 
-          <div className="space-y-1">
-            <button
-              onClick={() => handleUpdate('AVAILABLE')}
-              className="w-full min-h-[44px] flex items-center justify-between px-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
-            >
-              <span className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                Trống ở ngay
-              </span>
-              {currentStatus === 'AVAILABLE' && <span className="text-emerald-600 font-bold">✓</span>}
-            </button>
-
-            <button
-              onClick={() => setShowDatePicker(true)}
-              className="w-full min-h-[44px] flex items-center justify-between px-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors"
-            >
-              <span className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-amber-500" />
-                Sắp trống...
-              </span>
-              {currentStatus === 'UPCOMING' && <span className="text-amber-600 font-bold">✓</span>}
-            </button>
-
-            {showDatePicker && (
-              <div className="p-2 bg-slate-50 rounded-lg border border-slate-200 mt-1 space-y-2">
-                <label className="text-[11px] font-medium text-slate-600 block">
-                  Ngày dự kiến khách cũ chuyển đi:
-                </label>
-                <input
-                  type="date"
-                  value={selectedDate}
-                  min={new Date().toISOString().split('T')[0]}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className={fieldClass} // 16px trên điện thoại — iPhone không tự phóng to (Story 12.1)
-                />
-                <button
-                  disabled={!selectedDate}
-                  onClick={() => handleUpdate('UPCOMING', selectedDate)}
-                  className="w-full h-11 text-sm font-semibold text-white bg-brand-accent hover:bg-brand-accent-dark disabled:opacity-60 rounded-lg transition-colors"
-                >
-                  Xác nhận Sắp trống
-                </button>
-              </div>
-            )}
-
-            <button
-              onClick={() => handleUpdate('DEPOSITED')}
-              className="w-full min-h-[44px] flex items-center justify-between px-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-sky-50 hover:text-sky-700 transition-colors"
-            >
-              <span className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-sky-500" />
-                Đang giữ cọc
-              </span>
-              {currentStatus === 'DEPOSITED' && <span className="text-sky-600 font-bold">✓</span>}
-            </button>
-
-            <button
-              onClick={() => handleUpdate('RENTED')}
-              className="w-full min-h-[44px] flex items-center justify-between px-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition-colors"
-            >
-              <span className="flex items-center gap-2">
-                <Ban className="w-4 h-4 text-rose-500" />
-                Đã cho thuê
-              </span>
-              {currentStatus === 'RENTED' && <span className="text-rose-600 font-bold">✓</span>}
-            </button>
+      {pending === 'UPCOMING' && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2 animate-in fade-in duration-200 motion-reduce:animate-none">
+          <Input
+            label="Ngày dự kiến khách cũ chuyển đi"
+            type="date"
+            autoFocus
+            value={upcomingDate}
+            min={toDateInput(new Date().toISOString())}
+            onChange={(e) => setUpcomingDate(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <Button className="flex-1" disabled={!upcomingDate} loading={saving} onClick={() => save('UPCOMING', upcomingDate)}>Xác nhận Sắp trống</Button>
+            <Button variant="outline" onClick={cancelPending}>Hủy</Button>
           </div>
         </div>
       )}
-      {leaseOpen && <LeaseFormSheet onSubmit={(lease) => save('RENTED', undefined, lease)} onClose={() => setLeaseOpen(false)} />}
+      {/* Story 11.5: Đã cho thuê → nhập hợp đồng để hệ thống nhắc tái ký (có thể Bỏ qua); đóng form = trả nút về chỗ cũ */}
+      {pending === 'RENTED' && <LeaseFormSheet onSubmit={(lease) => save('RENTED', undefined, lease)} onClose={cancelPending} />}
     </div>
   );
 };
-

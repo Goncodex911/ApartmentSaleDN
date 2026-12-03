@@ -66,7 +66,7 @@ export const MatchShareModal: React.FC<MatchShareModalProps> = ({ apartmentId, l
               <div className="min-w-0">
                 <p className="font-semibold text-slate-800 line-clamp-2">{data.apartment.title}</p>
                 <p className="text-brand-navy font-bold">{formatVnd(data.apartment.price)}/tháng</p>
-                <p className="text-xs text-slate-500">{data.apartment.location.district}</p>
+                <p className="text-xs text-slate-600">{data.apartment.location.district}</p>
               </div>
             </div>
 

@@ -41,7 +41,7 @@ export const AppointmentCard: React.FC<AppointmentCardProps> = ({ lead, now, onO
       <button type="button" onClick={() => onOpen(lead)} className="w-full text-left space-y-1">
         <span className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-base font-bold text-slate-900">
-            <Clock className="w-4 h-4 text-slate-500" aria-hidden /> {formatDateTime(lead.viewingAt!)}
+            <Clock className="w-4 h-4 text-slate-600" aria-hidden /> {formatDateTime(lead.viewingAt!)}
           </span>
           <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${overdue ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'}`}>
             {countdownText(lead.viewingAt!, now)}
@@ -66,7 +66,7 @@ export const AppointmentCard: React.FC<AppointmentCardProps> = ({ lead, now, onO
             </a>
           </>
         ) : (
-          <span className="col-span-2 self-center text-xs text-slate-500">Chưa có SĐT khách</span>
+          <span className="col-span-2 self-center text-xs text-slate-600">Chưa có SĐT khách</span>
         )}
         {mapLink ? (
           <a href={mapLink} target="_blank" rel="noopener noreferrer" className={actionClass}><Navigation className="w-4 h-4" aria-hidden /> Chỉ đường</a>

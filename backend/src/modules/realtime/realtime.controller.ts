@@ -38,10 +38,7 @@ export class RealtimeController {
 
     // Sự kiện riêng: chỉ gửi đúng người, không kèm id (giữ nguyên mốc Last-Event-ID của luồng chung)
     const sendOwn = (event: UserEvent) => {
-      if (event.userId === req.user?.id) res.write(`event: ${event.type}
-data: ${JSON.stringify(event.data)}
-
-`);
+      if (event.userId === req.user?.id) res.write(`event: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`);
     };
 
     realtimeBus.on('event', send);

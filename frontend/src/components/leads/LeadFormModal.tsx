@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
+import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
+import { ChevronDown } from 'lucide-react';
 import { Lead, LeadAmenity, LeadRequirements, leadApi } from '../../api/leadApi.js';
 import { ToggleChip } from '../apartment/formFields.js';
 import { OTHER_ZONE, PROPERTY_TYPES, ZONES } from '../../utils/danang.js';
-import { ChevronDown } from 'lucide-react';
 import { BottomSheet } from '../layout/BottomSheet.js';
 import { Button } from '../ui/Button.js';
-import { fieldClass, Textarea } from '../ui/Input.js';
+import { Input, Textarea } from '../ui/Input.js';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/shadcn/collapsible';
+import { isVnPhone } from './leadStages.js';
 
 interface LeadFormModalProps {
   lead?: Lead; // Có = sửa thông tin khách (Story 27.1)
@@ -13,7 +16,6 @@ interface LeadFormModalProps {
   onSaved: (lead: Lead) => void;
 }
 
-const inputClass = fieldClass; // Ô nhập chuẩn dùng chung (Story 12.1)
 const LEAD_ZONES = ZONES.filter((zone) => zone !== OTHER_ZONE);
 const ROOMS = [
   { value: 0, label: 'Studio' },
@@ -21,7 +23,7 @@ const ROOMS = [
   { value: 2, label: '2PN' },
   { value: 3, label: '3PN+' },
 ];
-export const LEAD_AMENITY_OPTIONS: { key: LeadAmenity; label: string }[] = [
+const LEAD_AMENITY_OPTIONS: { key: LeadAmenity; label: string }[] = [
   { key: 'pool', label: 'Hồ bơi' },
   { key: 'allowPets', label: 'Nuôi thú cưng' },
   { key: 'privateWasher', label: 'Máy giặt riêng' },
@@ -31,19 +33,27 @@ const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((v
 
 const Group: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <fieldset className="space-y-1.5">
-    <legend className="text-xs font-semibold text-slate-600">{label}</legend>
+    <legend className="text-sm font-medium text-slate-700">{label}</legend>
     <div className="flex flex-wrap gap-2">{children}</div>
   </fieldset>
 );
 
+const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <section className="space-y-3">
+    <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600">{title}</h3>
+    {children}
+  </section>
+);
+
 /**
- * Thêm khách & nhu cầu tìm phòng (Story 6.1, nâng cấp Story 11.1): mặc định chỉ 5 nhóm chính
- * (tên, SĐT, khu vực, ngân sách, số phòng); tiện ích bắt buộc, loại hình, ngày dọn vào nằm trong "Thêm tiêu chí".
+ * Thêm / sửa khách & nhu cầu tìm phòng (Story 6.1 → 11.1 → 28.1 AC5): 2 nhóm "Liên hệ" và "Nhu cầu", ô có nhãn,
+ * SĐT kiểm tra ngay khi rời ô; tiện ích bắt buộc, loại hình, ngày dọn vào nằm trong "Thêm tiêu chí".
  */
 export const LeadFormModal: React.FC<LeadFormModalProps> = ({ lead, onClose, onSaved }) => {
   const saved = lead?.requirements;
   const [name, setName] = useState(lead?.name ?? '');
   const [phone, setPhone] = useState(lead?.phone ?? '');
+  const [phoneError, setPhoneError] = useState('');
   const [zones, setZones] = useState<string[]>(saved?.zones ?? []);
   const [currency, setCurrency] = useState<'VND' | 'USD'>(saved?.budgetCurrency ?? 'VND');
   // VNĐ hiển thị theo triệu như lúc nhập
@@ -53,12 +63,16 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ lead, onClose, onS
   const [propertyTypes, setPropertyTypes] = useState<string[]>(saved?.propertyTypes ?? []);
   const [moveInDate, setMoveInDate] = useState(saved?.moveInDate ?? '');
   const [note, setNote] = useState('');
-  const [showMore, setShowMore] = useState(false);
+  // Đang sửa khách có sẵn tiêu chí phụ → mở sẵn để thấy
+  const [showMore, setShowMore] = useState(Boolean(saved?.amenities?.length || saved?.propertyTypes?.length || saved?.moveInDate));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const checkPhone = () => setPhoneError(phone.trim() && !isVnPhone(phone) ? 'Số điện thoại chưa đúng (VD: 0905 123 456)' : '');
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (phone.trim() && !isVnPhone(phone)) return checkPhone();
     setSaving(true);
     setError('');
     try {
@@ -96,22 +110,40 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ lead, onClose, onS
       showClose
       footer={<Button type="submit" form="lead-form" size="lg" className="w-full" loading={saving} disabled={!name.trim()}>Lưu khách</Button>}
     >
-      <form id="lead-form" onSubmit={handleSubmit} className="text-sm">
-        <div className="space-y-3">
-          {error && <p role="alert" className="p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs">{error}</p>}
-          <input required autoFocus placeholder="Tên khách *" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
-          <input type="tel" inputMode="tel" placeholder="Số điện thoại" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />
+      <form id="lead-form" onSubmit={handleSubmit} noValidate className="space-y-5 text-sm">
+        {error && <p role="alert" className="p-3 rounded-xl bg-rose-50 text-rose-700 text-sm">{error}</p>}
 
+        <Section title="Liên hệ">
+          <Input label="Tên khách *" required autoFocus autoComplete="off" placeholder="VD: Chị Lan" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            label="Số điện thoại"
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            placeholder="VD: 0905 123 456"
+            value={phone}
+            error={phoneError}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              if (phoneError) setPhoneError(''); // Đang sửa → bỏ báo lỗi cũ, kiểm tra lại khi rời ô
+            }}
+            onBlur={checkPhone}
+          />
+        </Section>
+
+        <Section title="Nhu cầu">
           <Group label="Khu vực mong muốn">
             {LEAD_ZONES.map((zone) => (
               <ToggleChip key={zone} checked={zones.includes(zone)} onChange={() => setZones((list) => toggle(list, zone))}>{zone}</ToggleChip>
             ))}
           </Group>
 
-          <fieldset className="space-y-1.5">
-            <legend className="text-xs font-semibold text-slate-600">Ngân sách tối đa / tháng</legend>
+          <div className="space-y-1">
+            <label htmlFor="lead-budget" className="block text-sm font-medium text-slate-700">Ngân sách tối đa / tháng</label>
             <div className="flex gap-2">
-              <input
+              <Input
+                id="lead-budget"
+                wrapperClassName="flex-1"
                 type="number"
                 min="0"
                 step={currency === 'VND' ? '0.1' : '10'}
@@ -119,23 +151,26 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ lead, onClose, onS
                 placeholder={currency === 'VND' ? 'VD: 7.5 (triệu)' : 'VD: 500'}
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
-                className={inputClass}
               />
-              <div role="group" aria-label="Đơn vị tiền" className="flex shrink-0 rounded-xl bg-slate-100">
+              {/* Chọn đơn vị dạng nút chia đôi (segmented) — radiogroup: phím mũi tên đổi qua lại */}
+              <RadioGroupPrimitive.Root
+                aria-label="Đơn vị tiền"
+                value={currency}
+                onValueChange={(value) => setCurrency(value as 'VND' | 'USD')}
+                className="flex shrink-0 p-1 rounded-xl bg-slate-100"
+              >
                 {(['VND', 'USD'] as const).map((unit) => (
-                  <button
+                  <RadioGroupPrimitive.Item
                     key={unit}
-                    type="button"
-                    aria-pressed={currency === unit}
-                    onClick={() => setCurrency(unit)}
-                    className={`h-11 px-3 rounded-xl text-sm font-semibold transition-colors ${currency === unit ? 'bg-white text-indigo-800 shadow-sm ring-1 ring-slate-200' : 'text-slate-600'}`}
+                    value={unit}
+                    className="h-9 px-3 rounded-lg text-sm font-semibold text-slate-600 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[state=checked]:bg-white data-[state=checked]:text-indigo-800 data-[state=checked]:shadow-sm"
                   >
                     {unit === 'VND' ? 'Triệu đ' : 'USD'}
-                  </button>
+                  </RadioGroupPrimitive.Item>
                 ))}
-              </div>
+              </RadioGroupPrimitive.Root>
             </div>
-          </fieldset>
+          </div>
 
           <Group label="Số phòng ngủ">
             {ROOMS.map((room) => (
@@ -143,11 +178,12 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ lead, onClose, onS
             ))}
           </Group>
 
-          <button type="button" aria-expanded={showMore} onClick={() => setShowMore((open) => !open)} className="h-11 flex items-center gap-1 text-sm font-semibold text-indigo-800">
-            Thêm tiêu chí <ChevronDown className={`w-4 h-4 transition-transform motion-reduce:transition-none ${showMore ? 'rotate-180' : ''}`} aria-hidden />
-          </button>
-          {showMore && (
-            <div className="space-y-3">
+          <Collapsible open={showMore} onOpenChange={setShowMore}>
+            <CollapsibleTrigger className="group h-11 flex items-center gap-1 text-sm font-semibold text-indigo-800 cursor-pointer">
+              Thêm tiêu chí
+              <ChevronDown className="w-4 h-4 transition-transform duration-200 group-data-[state=open]:rotate-180 motion-reduce:transition-none" aria-hidden />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-3 pt-1">
               <Group label="Tiện ích bắt buộc">
                 {LEAD_AMENITY_OPTIONS.map((item) => (
                   <ToggleChip key={item.key} checked={amenities.includes(item.key)} onChange={() => setAmenities((list) => toggle(list, item.key))}>{item.label}</ToggleChip>
@@ -158,14 +194,11 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ lead, onClose, onS
                   <ToggleChip key={type.id} checked={propertyTypes.includes(type.id)} onChange={() => setPropertyTypes((list) => toggle(list, type.id))}>{type.vi}</ToggleChip>
                 ))}
               </Group>
-              <label className="block space-y-1.5">
-                <span className="text-xs font-semibold text-slate-600">Ngày dự kiến dọn vào</span>
-                <input type="date" value={moveInDate} onChange={(e) => setMoveInDate(e.target.value)} className={inputClass} />
-              </label>
-              {!lead && <Textarea rows={2} aria-label="Ghi chú đầu tiên" placeholder="Ghi chú đầu tiên" value={note} onChange={(e) => setNote(e.target.value)} />}
-            </div>
-          )}
-        </div>
+              <Input label="Ngày dự kiến dọn vào" type="date" value={moveInDate} onChange={(e) => setMoveInDate(e.target.value)} />
+              {!lead && <Textarea label="Ghi chú đầu tiên" rows={2} placeholder="VD: Khách đi làm ca tối, cần chỗ yên tĩnh" value={note} onChange={(e) => setNote(e.target.value)} />}
+            </CollapsibleContent>
+          </Collapsible>
+        </Section>
       </form>
     </BottomSheet>
   );
