@@ -12,7 +12,7 @@ interface QuickPasteModalProps {
 }
 
 // Story 26.2: AI không dùng được trong một thời gian dài → gợi ý nhập tay thay vì thử lại
-const MANUAL_CODES = ['AI_QUOTA', 'AI_CONFIG'];
+const MANUAL_CODES = ['AI_QUOTA', 'AI_CONFIG', 'AI_REGION']; // Story 29.2: bị chặn vùng → gợi ý Nhập tay
 
 /** Thông điệp lỗi: máy chủ trả JSON có message → dùng luôn; Netlify cắt request (502/504 không phải JSON) → báo quá lâu. */
 const errorMessage = (err: any) =>

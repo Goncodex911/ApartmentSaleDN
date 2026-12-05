@@ -74,7 +74,12 @@ export function record(service: ServiceName, outcome: Outcome, message?: string,
   const shouldNotify = outcome === 'auth_error' || streak >= ERROR_STREAK_TO_NOTIFY;
   if (shouldNotify && (notifiedAt.get(service) ?? 0) < now - NOTIFY_GAP_MS) {
     notifiedAt.set(service, now);
-    const reason = outcome === 'auth_error' ? 'API key không hợp lệ hoặc đã hết hạn' : 'không kết nối được';
+    const reason =
+      outcome === 'auth_error'
+        ? 'API key không hợp lệ hoặc đã hết hạn'
+        : /location is not supported|chặn IP/i.test(message ?? '') // Story 29.2: bị chặn theo vùng máy chủ — không phải mất kết nối
+          ? 'nhà cung cấp chặn vùng máy chủ (Render)'
+          : 'không kết nối được';
     NotificationService.notifyRoles(['ADMIN'], { type: 'SERVICE_INCIDENT', title: `${SERVICE_LABEL[service]} gặp sự cố`, body: `${SERVICE_LABEL[service]}: ${reason}. Vào Quản trị → Sức khỏe hệ thống để kiểm tra.` }).catch(() => undefined);
   }
 }
