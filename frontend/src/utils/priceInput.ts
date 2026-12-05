@@ -42,3 +42,17 @@ export const LEGACY_PRICE_RANGES: Record<string, [number, number]> = {
   above_20m: [20_000_000, 0],
   above_12m: [12_000_000, 0],
 };
+
+// Story 29.4: kiểm tra giá thuê khi nhập (cảnh báo, không chặn lưu)
+export const USD_VND_RATE = 25_000; // Khớp mặc định USD_VND_RATE của backend
+const SANE_MIN = 1_000_000;
+const SANE_MAX = 200_000_000;
+
+/** Giá / tháng ngoài khoảng 1 – 200 triệu → gần như chắc thừa / thiếu số 0. */
+export const isPriceSuspicious = (vnd: number) => vnd > 0 && (vnd < SANE_MIN || vnd > SANE_MAX);
+
+/** Giá VNĐ → USD gợi ý, làm tròn 10 USD. */
+export const suggestUsd = (vnd: number, rate = USD_VND_RATE) => Math.round(vnd / rate / 10) * 10;
+
+/** USD quy đổi lệch giá VNĐ quá 30% → nhiều khả năng gõ nhầm 1 trong 2 ô. */
+export const isUsdMismatch = (usd: number, vnd: number, rate = USD_VND_RATE) => usd > 0 && vnd > 0 && Math.abs(usd * rate - vnd) / vnd > 0.3;

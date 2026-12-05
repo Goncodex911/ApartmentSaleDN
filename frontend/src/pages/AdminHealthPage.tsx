@@ -15,16 +15,18 @@ async function checkCarto(): Promise<ServiceStatus> {
   if (!TILE_URL.includes('cartocdn.com')) return { ...base, state: 'NOT_CONFIGURED', message: 'Đang dùng bản đồ OpenStreetMap mặc định (chưa đặt VITE_MAP_TILE_URL).' };
   const url = TILE_URL.replace('{z}', '13').replace('{x}', '6527').replace('{y}', '3779').replace('{r}', '').replace('{s}', 'a');
   const started = performance.now();
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    const latencyMs = Math.round(performance.now() - started);
-    const isImage = res.headers.get('content-type')?.startsWith('image/');
-    const state = res.ok && isImage ? 'OK' : res.status === 401 || res.status === 403 ? 'KEY_INVALID' : 'DOWN';
-    return { ...base, state, latencyMs, lastCheckedAt: new Date().toISOString(), message: state === 'OK' ? null : `HTTP ${res.status}` };
-  } catch {
-    // CARTO trả 403 không kèm CORS → trình duyệt chỉ báo lỗi mạng, không đọc được mã lỗi
-    return { ...base, state: 'DOWN', lastCheckedAt: new Date().toISOString(), message: `Không tải được ô bản đồ: key sai, website ${location.host} chưa được phép dùng key (giới hạn Referer trên CARTO), hoặc mất mạng.` };
-  }
+  // Story 29.3: tải bằng <img> như bản đồ thật (CSP img-src cho phép). fetch() bị CSP connect-src chặn → từng báo lỗi nhầm.
+  // Ảnh không đọc được mã HTTP → chỉ phân biệt tải được / không.
+  const loaded = await new Promise<boolean>((resolve) => {
+    const image = new Image();
+    const timer = setTimeout(() => resolve(false), 5000);
+    image.onload = () => { clearTimeout(timer); resolve(true); };
+    image.onerror = () => { clearTimeout(timer); resolve(false); };
+    image.src = url;
+  });
+  const checkedAt = new Date().toISOString();
+  if (loaded) return { ...base, state: 'OK', latencyMs: Math.round(performance.now() - started), lastCheckedAt: checkedAt };
+  return { ...base, state: 'DOWN', lastCheckedAt: checkedAt, message: `Không tải được ô bản đồ: key sai, website ${location.host} chưa được phép dùng key (giới hạn Referer trên CARTO), hoặc mất mạng.` };
 }
 
 /** [ADMIN] Story 16.8a: Sức khỏe hệ thống — trạng thái từng dịch vụ ngoài, kiểm tra 1 chạm, hướng dẫn thay key. */
