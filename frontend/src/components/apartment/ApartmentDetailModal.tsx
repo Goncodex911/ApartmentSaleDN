@@ -5,6 +5,7 @@ import { splitMedia, videoPoster } from '../../utils/media.js';
 import { Apartment } from '../../api/apartmentApi.js';
 import { User } from '../../api/authApi.js';
 import { StatusBadge } from './StatusBadge.js';
+import { EditableOwner, EditableTitle } from './DetailQuickEdit.js';
 import { ListingHealthSection } from './ListingHealthSection.js';
 import { LeaseSection } from './LeaseSection.js';
 import { DetailActionBar } from './DetailActionBar.js';
@@ -139,7 +140,7 @@ export const ApartmentDetailModal: React.FC<ApartmentDetailModalProps> = ({
 
             <div className="p-4 space-y-5">
               <div className="space-y-1.5">
-                <h2 className="text-lg font-bold text-slate-900 leading-snug">{apartment.title}</h2>
+                <EditableTitle apartment={apartment} canManage={canManage} onChanged={() => onStatusUpdated?.(apartment.status)} />
                 <p className="text-sm text-slate-500">
                   {fullAddress}
                 </p>
@@ -223,16 +224,7 @@ export const ApartmentDetailModal: React.FC<ApartmentDetailModalProps> = ({
               {/* Thông tin chủ nhà — CTV chỉ thấy SĐT đã che (Story 1.2) */}
               <div>
                 <SectionTitle>Chủ nhà / đầu mối</SectionTitle>
-                {ownerContact?.phone ? (
-                  <p className="text-sm text-slate-700">
-                    {[ownerContact.name, ownerContact.phone].filter(Boolean).join(' · ')}
-                    {isCtv && <span className="text-slate-500"> (đã ẩn số)</span>}
-                  </p>
-                ) : (
-                  <p className="text-sm text-slate-600">
-                    {ownerContact?.name && `${ownerContact.name} · `}Chưa có SĐT chủ (Nguồn liên kết / Đang cập nhật)
-                  </p>
-                )}
+                <EditableOwner apartment={apartment} canManage={canManage} isCtv={isCtv} onChanged={() => onStatusUpdated?.(apartment.status)} />
                 {!isCtv && ownerContact?.note && <p className="mt-1 text-sm text-rose-700">Ghi chú riêng: {ownerContact.note}</p>}
               </div>
 

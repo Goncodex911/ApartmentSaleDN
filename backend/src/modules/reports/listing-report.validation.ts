@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { REPORT_REASONS } from './listing-report.model.js';
 import { PROPERTY_TYPES, ZONES } from '../apartments/listing-taxonomy.js';
 import { isValidDanangCoordinates } from '../../utils/google-maps.js';
+import { vnPhone } from '../../utils/validators.js';
 
 // Story 21.7: CTV đề xuất bổ sung — chỉ các trường dưới đây (strict: không ghi được ownerContact, status…)
 const suggestionSchema = z
@@ -17,6 +18,8 @@ const suggestionSchema = z
     bedrooms: z.number().int().min(0).max(20).optional(),
     price: z.number().positive('Giá phải lớn hơn 0').max(1_000_000_000).optional(),
     priceUsd: z.number().positive('Giá USD phải lớn hơn 0').max(100_000).optional(),
+    title: z.string().trim().min(5, 'Tiêu đề phải có ít nhất 5 ký tự').max(200).optional(), // Story 30.1
+    ownerPhone: vnPhone('SĐT chủ không đúng định dạng VN').optional(), // Story 30.1
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Vui lòng điền ít nhất 1 thông tin còn thiếu');
@@ -27,9 +30,9 @@ export const createReportSchema = z
     reason: z.enum(REPORT_REASONS, 'Vui lòng chọn lý do'),
     note: z.string().trim().max(200, 'Ghi chú tối đa 200 ký tự').optional(),
     newPrice: z.number().positive('Giá mới phải lớn hơn 0').optional(), // Chỉ dùng khi lý do "Chủ tăng giá"
-    suggestion: suggestionSchema.optional(), // Chỉ dùng khi lý do MISSING_INFO
+    suggestion: suggestionSchema.optional(), // Chỉ dùng khi lý do MISSING_INFO / EDIT_SUGGESTION
   })
-  .refine((data) => data.reason !== 'MISSING_INFO' || !!data.suggestion, { message: 'Vui lòng điền thông tin đề xuất', path: ['suggestion'] });
+  .refine((data) => (data.reason !== 'MISSING_INFO' && data.reason !== 'EDIT_SUGGESTION') || !!data.suggestion, { message: 'Vui lòng điền thông tin đề xuất', path: ['suggestion'] });
 export type CreateReportInput = z.infer<typeof createReportSchema>;
 
 // MARK_RENTED: đã cho thuê · UPDATE_PRICE: sửa giá · DISMISS: tin vẫn đúng (wrongReport = báo sai → trừ điểm người báo)
