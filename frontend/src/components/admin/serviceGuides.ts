@@ -1,5 +1,5 @@
 // Story 16.8a: hướng dẫn thay key từng dịch vụ (rút gọn từ EXTERNAL_CONFIG.md) — viết sẵn, không đọc file .md lúc chạy
-export type ServiceName = 'mongo' | 'gemini' | 'cloudinary' | 'telegram' | 'nominatim' | 'carto';
+export type ServiceName = 'mongo' | 'gemini' | 'groq' | 'cloudinary' | 'telegram' | 'nominatim' | 'carto';
 
 // Tên miền đang chạy (Netlify hay Cloudflare Pages) → hướng dẫn luôn đúng với nơi Admin đang mở
 const SITE_HOST = typeof window !== 'undefined' ? window.location.host : 'apartmentsaledn.netlify.app';
@@ -16,6 +16,12 @@ export const SERVICE_INFO: Record<ServiceName, { label: string; purpose: string;
     purpose: 'AI bóc tách tin đăng, nhận diện SĐT trong ảnh, trợ lý chat',
     dashboard: 'https://aistudio.google.com/apikey',
     steps: ['Vào aistudio.google.com → Get API key → Create API key.', 'Render → Environment → sửa GEMINI_API_KEY (và GEMINI_MODEL nếu đổi model) → Save.', 'Bị 429 thường xuyên: xem hạn mức model trong AI Studio, cân nhắc bật thanh toán hoặc đổi model.'],
+  },
+  groq: {
+    label: 'Groq (AI dự phòng)',
+    purpose: 'AI dự phòng bóc tách tin khi Gemini lỗi (Story 29.2)',
+    dashboard: 'https://console.groq.com/keys',
+    steps: ['Vào console.groq.com → API Keys → Create API Key (key bắt đầu bằng gsk_, chỉ hiện 1 lần).', 'Render → Environment → sửa GROQ_API_KEY (và GROQ_MODEL nếu đổi model) → Save.', 'Lỗi 403 "chặn IP": Groq từ chối vùng máy chủ — cân nhắc chuyển Render sang vùng Oregon (Story 29.1).', 'Bị 429: xem hạn mức tại console.groq.com → Settings → Limits.'],
   },
   cloudinary: {
     label: 'Cloudinary',

@@ -96,7 +96,7 @@ export type BulkStaleInput = { action: 'UPCOMING'; ids: string[]; availableDate:
 // Story 16.8a — sức khỏe dịch vụ
 export type ServiceState = 'NOT_CONFIGURED' | 'UNKNOWN' | 'OK' | 'DEGRADED' | 'DOWN' | 'KEY_INVALID';
 export interface ServiceStatus {
-  service: 'mongo' | 'gemini' | 'cloudinary' | 'telegram' | 'nominatim' | 'carto';
+  service: 'mongo' | 'gemini' | 'groq' | 'cloudinary' | 'telegram' | 'nominatim' | 'carto';
   state: ServiceState;
   env: { vars: string[]; where: 'Render' | 'Frontend' };
   lastCheckedAt: string | null;

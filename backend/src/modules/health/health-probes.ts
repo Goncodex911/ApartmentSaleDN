@@ -8,12 +8,13 @@ import { ServiceName, outcomeOf, record, sanitize, Outcome } from './service-hea
  * CARTO kiểm tra trên trình duyệt Admin (key chỉ có ở frontend).
  */
 const TIMEOUT_MS = 5000;
-export const PROBED: ServiceName[] = ['mongo', 'gemini', 'cloudinary', 'telegram'];
+export const PROBED: ServiceName[] = ['mongo', 'gemini', 'groq', 'cloudinary', 'telegram'];
 
 export const isConfigured = (service: ServiceName) =>
   ({
     mongo: Boolean(process.env.MONGODB_URI),
     gemini: Boolean(process.env.GEMINI_API_KEY),
+    groq: Boolean(process.env.GROQ_API_KEY),
     cloudinary: Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET),
     telegram: Boolean(process.env.TELEGRAM_BOT_TOKEN),
     nominatim: true, // Không cần key (NOMINATIM_USER_AGENT có mặc định)
@@ -39,6 +40,12 @@ const PROBES: Record<string, () => Promise<{ outcome: Outcome; message?: string 
     httpCheck(`https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'}`, {
       headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY! }, // Header, không đưa key vào URL
     }),
+  // Story 29.2 AC0: chỉ đọc danh sách model (không tốn lượt). 403 = Groq từ chối IP máy chủ (chặn vùng) — khác key sai (401)
+  groq: async () => {
+    const result = await httpCheck('https://api.groq.com/openai/v1/models', { headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` } });
+    if (result.message?.startsWith('HTTP 403')) return { outcome: 'error', message: `Groq chặn IP máy chủ (có thể do vùng) — ${result.message}` };
+    return result;
+  },
   cloudinary: async () => {
     cloudinary.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET, secure: true });
     try {
