@@ -11,6 +11,7 @@ export type ServiceState = 'NOT_CONFIGURED' | 'UNKNOWN' | 'OK' | 'DEGRADED' | 'D
 const ENV: Record<ServiceName, { vars: string[]; where: 'Render' | 'Frontend' }> = {
   mongo: { vars: ['MONGODB_URI'], where: 'Render' },
   gemini: { vars: ['GEMINI_API_KEY', 'GEMINI_MODEL'], where: 'Render' },
+  groq: { vars: ['GROQ_API_KEY', 'GROQ_MODEL'], where: 'Render' },
   cloudinary: { vars: ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'], where: 'Render' },
   telegram: { vars: ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_SOURCE_CHAT_IDS'], where: 'Render' },
   nominatim: { vars: ['NOMINATIM_USER_AGENT'], where: 'Render' },

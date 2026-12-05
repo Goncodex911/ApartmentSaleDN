@@ -6,11 +6,11 @@ import { NotificationService } from '../notifications/notification.service.js';
  * Bộ nhớ: sự kiện 24 giờ qua (đếm lượt gọi / 429 / lỗi cho 16.8b). DB: bản ghi nhẹ TTL 7 ngày (≤ 1 / dịch vụ / kết quả / 10 phút)
  * để Render khởi động lại vẫn biết lỗi gần nhất. Lỗi xác thực / sập → báo Admin (≤ 1 lần / dịch vụ / 6 giờ).
  */
-export const SERVICES = ['mongo', 'gemini', 'cloudinary', 'telegram', 'nominatim', 'carto'] as const;
+export const SERVICES = ['mongo', 'gemini', 'groq', 'cloudinary', 'telegram', 'nominatim', 'carto'] as const;
 export type ServiceName = (typeof SERVICES)[number];
 export type Outcome = 'ok' | 'rate_limited' | 'auth_error' | 'error';
 
-const SERVICE_LABEL: Record<ServiceName, string> = { mongo: 'MongoDB Atlas', gemini: 'Google Gemini', cloudinary: 'Cloudinary', telegram: 'Telegram Bot', nominatim: 'OSM Nominatim', carto: 'Bản đồ CARTO' };
+const SERVICE_LABEL: Record<ServiceName, string> = { mongo: 'MongoDB Atlas', gemini: 'Google Gemini', groq: 'Groq (AI dự phòng)', cloudinary: 'Cloudinary', telegram: 'Telegram Bot', nominatim: 'OSM Nominatim', carto: 'Bản đồ CARTO' };
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PERSIST_GAP_MS = 10 * 60 * 1000;
 const NOTIFY_GAP_MS = 6 * 60 * 60 * 1000;

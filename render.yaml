@@ -35,6 +35,8 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: GROQ_API_KEY # Story 29.2: AI dự phòng khi Gemini lỗi (để trống = tắt)
+        sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: TELEGRAM_SOURCE_CHAT_IDS
