@@ -1,8 +1,6 @@
 import { outcomeOf, record } from '../health/service-health.js';
-import {
-  GEMINI_REAL_ESTATE_SYSTEM_PROMPT,
-  GEMINI_JSON_SCHEMA_INSTRUCTION,
-} from './gemini.prompt.js';
+import { buildParsePrompt } from './gemini.prompt.js';
+import { groqParseJson, markAsFallback, withGroqFallback } from './groq.service.js';
 import { resolveListingLocation, deriveZone, UNKNOWN_DISTRICT } from '../search/district.js';
 import { fetchWithRetry, MIN_ATTEMPT_MS } from '../../utils/fetch-retry.js';
 import { AiError, aiErrorFromResponse } from './gemini-errors.js';
@@ -120,23 +118,21 @@ export class GeminiService {
   /**
    * Bóc tách văn bản thô tiếng Việt thành JSON căn hộ chuẩn.
    * deadlineMs (Story 26.2): có người đang chờ (dán tin) → tổng thời gian gọi AI kể cả thử lại + model dự phòng không vượt mốc này.
+   * Story 29.2: Gemini lỗi bất kỳ → tự chuyển sang Groq (nếu có GROQ_API_KEY), cùng prompt + cùng bước làm sạch, chung hạn chót.
    * Lỗi luôn là AiError (có mã + thông điệp tiếng Việt).
    */
   public static async parseRealEstatePost(rawText: string, { deadlineMs }: { deadlineMs?: number } = {}): Promise<IParsedResult> {
+    const deadlineAt = deadlineMs ? Date.now() + deadlineMs : Infinity;
+    const promptText = buildParsePrompt(rawText);
+    return withGroqFallback(
+      () => this.parseWithGemini(rawText, promptText, deadlineAt),
+      async () => markAsFallback(this.sanitizeResult(await groqParseJson(promptText, deadlineAt), rawText))
+    );
+  }
+
+  private static async parseWithGemini(rawText: string, promptText: string, deadlineAt: number): Promise<IParsedResult> {
     const apiKey = this.getApiKey();
     const model = this.getModel();
-
-    const promptText = `
-${GEMINI_REAL_ESTATE_SYSTEM_PROMPT}
-
-${GEMINI_JSON_SCHEMA_INSTRUCTION}
-
----
-VĂN BẢN TIN ĐĂNG CẦN PHÂN TÍCH:
-"""
-${rawText.trim()}
-"""
-`;
 
     const requestBody = {
       contents: [
@@ -150,7 +146,6 @@ ${rawText.trim()}
       },
     };
 
-    const deadlineAt = deadlineMs ? Date.now() + deadlineMs : Infinity;
     // Mỗi lần gọi chờ tối đa 15 giây (8 giây hay bị vượt với bài dài lúc Google bận — log cào tin 26/11);
     // Gemini quá tải (429/503) hoặc timeout → tự thử lại 2 lần (sau 2s, 6s)
     const send = (modelName: string, retryDelaysMs?: number[]) =>

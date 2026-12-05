@@ -111,3 +111,16 @@ Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ (không kèm markdown \
 }
 `;
 
+
+/** Prompt đầy đủ cho 1 tin — dùng chung cho Gemini và Groq dự phòng (Story 29.2) để 2 bên trả cùng khung JSON. */
+export const buildParsePrompt = (rawText: string) => `
+${GEMINI_REAL_ESTATE_SYSTEM_PROMPT}
+
+${GEMINI_JSON_SCHEMA_INSTRUCTION}
+
+---
+VĂN BẢN TIN ĐĂNG CẦN PHÂN TÍCH:
+"""
+${rawText.trim()}
+"""
+`;
