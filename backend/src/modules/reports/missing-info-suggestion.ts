@@ -6,7 +6,7 @@ import { AuditActor, AuditService } from '../audit/audit.service.js';
 import { User } from '../auth/user.model.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { maskPhonesInText } from '../../utils/phone-text.js';
-import { ListingReport } from './listing-report.model.js';
+import { ListingReport, SUGGESTION_REASONS } from './listing-report.model.js';
 import { TRUST_STEP } from './report-closing.js';
 import { SuggestionInput } from './listing-report.validation.js';
 
@@ -19,20 +19,26 @@ export async function suggestMissingInfo(apartment: IApartment, actor: AuditActo
   if (!missing.length) throw { status: 409, message: 'Căn đã đủ thông tin, không cần đề xuất' };
   const allowed = new Set(missing.flatMap((field) => SUGGESTION_KEYS[field]));
   if (Object.keys(suggestion).some((key) => !allowed.has(key))) throw { status: 400, message: 'Chỉ đề xuất được thông tin căn đang thiếu' };
+  await createSuggestion(apartment, actor, 'MISSING_INFO', suggestion, note, 'CTV đề xuất bổ sung thông tin căn');
+}
 
+/** Story 30.1: CTV nhấp 2 lần vào Tiêu đề / SĐT chủ ở chi tiết căn → đề xuất sửa (không có quyền sửa căn). */
+const EDIT_KEYS = new Set(['title', 'ownerPhone']);
+export async function suggestEdit(apartment: IApartment, actor: AuditActor, suggestion: SuggestionInput, note = '') {
+  if (Object.keys(suggestion).some((key) => !EDIT_KEYS.has(key))) throw { status: 400, message: 'Chỉ đề xuất sửa được Tiêu đề hoặc SĐT chủ' };
+  await createSuggestion(apartment, actor, 'EDIT_SUGGESTION', suggestion, note, 'CTV đề xuất sửa thông tin căn');
+}
+
+// 1 báo cáo mở / người / căn (index sẵn có) → không ghi đè báo lỗi / đề xuất khác của CTV
+async function createSuggestion(apartment: IApartment, actor: AuditActor, reason: 'MISSING_INFO' | 'EDIT_SUGGESTION', suggestion: SuggestionInput, note: string, title: string) {
   const pending = { status: 409, message: 'Bạn đang có đề xuất hoặc báo lỗi chờ xử lý cho căn này' };
   if (await ListingReport.exists({ apartmentId: apartment._id, reporterId: actor.id, status: 'OPEN' })) throw pending;
-  await ListingReport.create({ apartmentId: apartment._id, reporterId: actor.id, reason: 'MISSING_INFO', note, suggestion }).catch((err) => {
+  await ListingReport.create({ apartmentId: apartment._id, reporterId: actor.id, reason, note, suggestion }).catch((err) => {
     throw err.code === 11000 ? pending : err; // Bấm 2 lần cùng lúc
   });
 
-  NotificationService.notifyManagers({
-    type: 'MISSING_INFO_SUGGESTED',
-    title: 'CTV đề xuất bổ sung thông tin căn',
-    body: maskPhonesInText(apartment.title),
-    apartmentId: String(apartment._id),
-  }).catch(() => undefined);
-  AuditService.log(actor, 'CREATE_REPORT', { type: 'APARTMENT', id: apartment._id, title: apartment.title }, { reason: 'MISSING_INFO' });
+  NotificationService.notifyManagers({ type: 'MISSING_INFO_SUGGESTED', title, body: maskPhonesInText(apartment.title), apartmentId: String(apartment._id) }).catch(() => undefined);
+  AuditService.log(actor, 'CREATE_REPORT', { type: 'APARTMENT', id: apartment._id, title: apartment.title }, { reason });
 }
 
 /**
@@ -40,15 +46,17 @@ export async function suggestMissingInfo(apartment: IApartment, actor: AuditActo
  * đóng đúng đề xuất này và +5 điểm cho người đề xuất. Đề xuất khác của căn đã đủ thông tin tự đóng trong closeFixedReports.
  */
 export async function applySuggestion(apartment: IApartment, reportId: string, actor: AuditActor) {
-  const report = await ListingReport.findOne({ _id: reportId, apartmentId: apartment._id, status: 'OPEN', reason: 'MISSING_INFO' }).lean();
+  const report = await ListingReport.findOne({ _id: reportId, apartmentId: apartment._id, status: 'OPEN', reason: { $in: SUGGESTION_REASONS } }).lean();
   if (!report?.suggestion) throw { status: 409, message: 'Đề xuất này đã được xử lý' };
 
-  const { street, zone, ward, coordinates, propertyType, bedrooms, price, priceUsd } = report.suggestion;
+  const { street, zone, ward, coordinates, propertyType, bedrooms, price, priceUsd, title, ownerPhone } = report.suggestion;
   const location = Object.fromEntries(Object.entries({ street, zone, ward, coordinates }).filter(([, value]) => value !== undefined));
   const attributes = Object.fromEntries(Object.entries({ propertyType, bedrooms }).filter(([, value]) => value !== undefined));
   const update = updateApartmentSchema.parse({
     ...(price && { price }),
     ...(priceUsd && { priceUsd }),
+    ...(title && { title }),
+    ...(ownerPhone && { ownerContact: { phone: ownerPhone } }), // Gán riêng ownerContact.phone, giữ tên / ghi chú chủ
     ...(Object.keys(location).length && { location }),
     ...(Object.keys(attributes).length && { attributes }),
   });

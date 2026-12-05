@@ -2,7 +2,7 @@ import { apiClient } from './client.js';
 import { Apartment } from './apartmentApi.js';
 
 // Story 13.6 (gộp 11.4b) — CTV báo lỗi tin, Quản lý / Admin xử lý
-export type ReportReason = 'RENTED' | 'PRICE_CHANGED' | 'UNREACHABLE' | 'WRONG_PHOTOS' | 'MISSING_INFO';
+export type ReportReason = 'RENTED' | 'PRICE_CHANGED' | 'UNREACHABLE' | 'WRONG_PHOTOS' | 'MISSING_INFO' | 'EDIT_SUGGESTION';
 // Story 21.7: CTV đề xuất bổ sung — chỉ các trường căn đang thiếu
 export interface Suggestion {
   street?: string;
@@ -13,6 +13,8 @@ export interface Suggestion {
   bedrooms?: number;
   price?: number;
   priceUsd?: number;
+  title?: string; // Story 30.1: CTV đề xuất sửa
+  ownerPhone?: string;
 }
 export const REPORT_REASONS: { id: ReportReason; label: string }[] = [
   { id: 'RENTED', label: 'Đã cho thuê / Hết phòng' },
@@ -21,7 +23,7 @@ export const REPORT_REASONS: { id: ReportReason; label: string }[] = [
   { id: 'WRONG_PHOTOS', label: 'Ảnh không đúng thực tế' },
 ];
 export const reasonLabel = (reason: ReportReason) =>
-  reason === 'MISSING_INFO' ? 'Đề xuất bổ sung thông tin' : REPORT_REASONS.find((item) => item.id === reason)?.label ?? reason;
+  reason === 'MISSING_INFO' ? 'Đề xuất bổ sung thông tin' : reason === 'EDIT_SUGGESTION' ? 'Đề xuất sửa thông tin' : REPORT_REASONS.find((item) => item.id === reason)?.label ?? reason;
 
 export interface ListingReport {
   _id: string;
@@ -34,6 +36,7 @@ export interface ListingReport {
 }
 export interface ModerationItem extends Pick<Apartment, '_id' | 'title' | 'price' | 'priceUsd' | 'status' | 'verification'> {
   location?: { street?: string; zone?: string }; // Story 21.7: giá trị hiện tại để so với đề xuất
+  ownerContact?: { phone?: string }; // Story 30.1
   attributes?: { propertyType?: string; bedrooms?: number };
   image?: string;
   canResolve: boolean;

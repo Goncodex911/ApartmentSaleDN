@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { ListingReport, ReportReason } from './listing-report.model.js';
+import { ListingReport, ReportReason, SUGGESTION_REASONS } from './listing-report.model.js';
 import { Apartment, IApartment } from '../apartments/apartment.model.js';
 import { User } from '../auth/user.model.js';
 import { publishApartmentEvent } from '../realtime/realtime.bus.js';
@@ -15,6 +15,7 @@ const REASON_LABEL: Record<ReportReason, string> = {
   UNREACHABLE: 'Không liên lạc được chủ',
   WRONG_PHOTOS: 'Ảnh không đúng',
   MISSING_INFO: 'Đề xuất bổ sung thông tin',
+  EDIT_SUGGESTION: 'Đề xuất sửa thông tin',
 };
 
 // "Đã cho thuê (2), Chủ tăng giá (1)" — xếp lý do nhiều người báo nhất lên đầu
@@ -56,7 +57,7 @@ type FlaggableApartment = Pick<IApartment, 'title' | 'status' | 'price' | 'price
  */
 export async function refreshVerification(apartment: FlaggableApartment) {
   // Story 21.7: đề xuất bổ sung không phải báo tin sai → không tính vào ngưỡng "Chờ xác minh"
-  const open = await ListingReport.find({ apartmentId: apartment._id, status: 'OPEN', reason: { $ne: 'MISSING_INFO' }, reporterId: { $ne: apartment.managerId } })
+  const open = await ListingReport.find({ apartmentId: apartment._id, status: 'OPEN', reason: { $nin: SUGGESTION_REASONS }, reporterId: { $ne: apartment.managerId } })
     .select('reason')
     .lean();
   const flagged = open.length >= FLAG_THRESHOLD;

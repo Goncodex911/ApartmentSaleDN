@@ -1,8 +1,11 @@
 import { Schema, model, Types } from 'mongoose';
 
 // Story 13.6 (gộp 11.4b): CTV / Quản lý báo lỗi tin căn. Story 21.7: MISSING_INFO = CTV đề xuất bổ sung thông tin thiếu
-export const REPORT_REASONS = ['RENTED', 'PRICE_CHANGED', 'UNREACHABLE', 'WRONG_PHOTOS', 'MISSING_INFO'] as const;
+// Story 30.1: EDIT_SUGGESTION = CTV đề xuất sửa Tiêu đề / SĐT chủ (nhấp 2 lần ở chi tiết căn)
+export const REPORT_REASONS = ['RENTED', 'PRICE_CHANGED', 'UNREACHABLE', 'WRONG_PHOTOS', 'MISSING_INFO', 'EDIT_SUGGESTION'] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
+// Đề xuất (không phải báo tin sai): không tính ngưỡng "Chờ xác minh", chỉ đóng khi Quản lý áp dụng / căn hết trống
+export const SUGGESTION_REASONS: ReportReason[] = ['MISSING_INFO', 'EDIT_SUGGESTION'];
 
 export interface ISuggestion {
   street?: string;
@@ -13,6 +16,8 @@ export interface ISuggestion {
   bedrooms?: number;
   price?: number;
   priceUsd?: number;
+  title?: string; // Story 30.1
+  ownerPhone?: string; // Story 30.1
 }
 
 export interface IListingReport {
@@ -39,7 +44,7 @@ const listingReportSchema = new Schema<IListingReport>(
     newPrice: { type: Number, min: 0 },
     suggestion: {
       type: new Schema<ISuggestion>(
-        { street: String, zone: String, ward: String, coordinates: { type: [Number], default: undefined }, propertyType: String, bedrooms: Number, price: Number, priceUsd: Number },
+        { street: String, zone: String, ward: String, coordinates: { type: [Number], default: undefined }, propertyType: String, bedrooms: Number, price: Number, priceUsd: Number, title: String, ownerPhone: String },
         { _id: false }
       ),
       default: undefined,

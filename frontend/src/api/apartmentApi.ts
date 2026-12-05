@@ -283,6 +283,12 @@ export const apartmentApi = {
     return res.data;
   },
 
+  // Story 30.1: sửa nhanh 1 trường ở chi tiết căn — không xóa cờ "Cần kiểm tra" của tin AI
+  quickUpdate: async (id: string, data: { title?: string; ownerContact?: { phone: string } }) => {
+    const res = await apiClient.put(`/apartments/${id}?quick=1`, data);
+    return res.data;
+  },
+
   updateStatus: async (id: string, data: { status: string; availableDate?: string; lease?: LeaseInput }) => {
     const res = await apiClient.patch(`/apartments/${id}/status`, data);
     return res.data;

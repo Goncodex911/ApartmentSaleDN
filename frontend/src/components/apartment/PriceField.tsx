@@ -10,11 +10,12 @@ const stepClass = 'flex-1 h-11 rounded-xl border border-slate-300 text-sm font-s
  * Hiện ngay số đầy đủ bên dưới để khỏi đếm số 0; cảnh báo giá bất thường. `value` / `onChange` là chuỗi số đồng
  * ("16000000", trống = chưa nhập) → form cũ vẫn dùng Number(value) như trước.
  */
-export const PriceField: React.FC<{ value: string; onChange: (value: string) => void; placeholder?: string; autoFocus?: boolean }> = ({
+export const PriceField: React.FC<{ value: string; onChange: (value: string) => void; placeholder?: string; autoFocus?: boolean; unit?: string }> = ({
   value,
   onChange,
   placeholder = 'VD 8 hoặc 8,5 (triệu)',
   autoFocus,
+  unit = 'đ/tháng',
 }) => {
   const [text, setText] = useState(() => formatPrice(Number(value)));
   const amount = Number(value);
@@ -32,7 +33,7 @@ export const PriceField: React.FC<{ value: string; onChange: (value: string) => 
   return (
     <div className="space-y-1">
       <input type="text" inputMode="decimal" autoComplete="off" value={text} onChange={(e) => type(e.target.value)} placeholder={placeholder} autoFocus={autoFocus} className={inputClass} />
-      {amount > 0 && <p className="text-sm font-semibold text-slate-900" aria-live="polite">= {formatPrice(amount)} đ/tháng</p>}
+      {amount > 0 && <p className="text-sm font-semibold text-slate-900" aria-live="polite">= {formatPrice(amount)} {unit}</p>}
       {isPriceSuspicious(amount) && <p className="text-xs font-medium text-amber-800">Giá có vẻ sai — kiểm tra lại số 0</p>}
       <div className="flex gap-2">
         <button type="button" onClick={() => step(-STEP)} disabled={!(amount > 0)} className={`${stepClass} disabled:opacity-40`} aria-label="Giảm 500 nghìn">−500k</button>

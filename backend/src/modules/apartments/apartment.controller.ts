@@ -83,7 +83,8 @@ export class ApartmentController {
 
   // Cập nhật thông tin căn hộ (cập nhật một phần, không ghi đè trường không gửi lên)
   static update = asyncHandler(async (req, res) => {
-    const data = await ApartmentService.update(apartmentId(req), updateApartmentSchema.parse(req.body), auditActor(req));
+    const keepReview = req.query.quick === '1'; // Story 30.1: sửa nhanh tại chỗ
+    const data = await ApartmentService.update(apartmentId(req), updateApartmentSchema.parse(req.body), auditActor(req), { keepReview });
     res.status(200).json({ success: true, message: 'Cập nhật căn hộ thành công', data, warnings: mapWarnings(req.body, data) });
   });
 

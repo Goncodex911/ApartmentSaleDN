@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, ExternalLink, Globe, Loader2, Send, Share2, Sparkles } from 'lucide-react';
+import { AlertCircle, ExternalLink, Globe, Landmark, Loader2, Send, Share2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/shadcn/popover';
 import { cn } from '@/lib/utils';
@@ -10,6 +10,7 @@ import { shareApi, ShareLinkInfo } from '../../api/shareApi.js';
 import { dispatchWhatsAppShare, dispatchZaloShare, zaloOpenUrl } from '../../utils/shareChannel.js';
 import { ZaloPostStudioModal } from './ZaloPostStudioModal.js';
 import { WhatsAppPreviewModal } from './WhatsAppPreviewModal.js';
+import { DepositGuideSheet } from './DepositGuideSheet.js';
 import { IconTooltip } from '../ui/IconTooltip.js';
 
 interface MultiChannelSharePopoverProps {
@@ -31,7 +32,7 @@ export const MultiChannelSharePopover: React.FC<MultiChannelSharePopoverProps> =
   const [link, setLink] = useState<ShareLinkInfo | null>(null);
   const [linkError, setLinkError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [modal, setModal] = useState<'zalo' | 'whatsapp' | null>(null);
+  const [modal, setModal] = useState<'zalo' | 'whatsapp' | 'deposit' | null>(null);
 
   // Story 19.1: tạo link thật ngay khi mở menu → lúc bấm Zalo / WhatsApp đã có sẵn, thao tác chạy trọn trong cú bấm
   const loadLink = () => {
@@ -66,7 +67,7 @@ export const MultiChannelSharePopover: React.FC<MultiChannelSharePopoverProps> =
     setOpen(false);
     dispatchWhatsAppShare(apartment, ctv, link);
   };
-  const openModal = (kind: 'zalo' | 'whatsapp') => {
+  const openModal = (kind: 'zalo' | 'whatsapp' | 'deposit') => {
     setOpen(false);
     setModal(kind);
   };
@@ -133,15 +134,21 @@ export const MultiChannelSharePopover: React.FC<MultiChannelSharePopoverProps> =
             <button type="button" disabled={!link} onClick={() => openModal('whatsapp')} className={cn(item, 'text-slate-700 hover:bg-slate-100')}>
               <Globe className="w-4 h-4 text-emerald-600" aria-hidden /> Xem trước bản WhatsApp
             </button>
+            {/* Story 30.3: không cần link chia sẻ */}
+            <button type="button" onClick={() => openModal('deposit')} className={cn(item, 'text-slate-700 hover:bg-slate-100')}>
+              <Landmark className="w-4 h-4 text-indigo-600" aria-hidden /> Hướng dẫn đặt cọc (khách nước ngoài)
+            </button>
           </div>
         </PopoverContent>
       </Popover>
 
       {modal &&
-        link &&
+        (link || modal === 'deposit') &&
         createPortal(
           <div onClick={stop} onKeyDown={stop} onPointerDown={stop}>
-            {modal === 'zalo' ? (
+            {modal === 'deposit' ? (
+              <DepositGuideSheet apartment={apartment} onClose={() => setModal(null)} />
+            ) : !link ? null : modal === 'zalo' ? (
               <ZaloPostStudioModal apartment={apartment} ctv={ctv} link={link.url} onClose={() => setModal(null)} />
             ) : (
               <WhatsAppPreviewModal apartment={apartment} ctv={ctv} link={link} onClose={() => setModal(null)} />

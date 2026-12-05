@@ -27,6 +27,8 @@ const SuggestionDiff: React.FC<{ item: ModerationItem; suggestion: Suggestion; b
     s.bedrooms !== undefined && ['Phòng ngủ', item.attributes?.bedrooms ?? '—', s.bedrooms === 0 ? 'Studio' : s.bedrooms],
     s.price && ['Giá', item.price ? formatVnd(item.price) : '—', formatVnd(s.price)],
     s.priceUsd && ['Giá USD', item.priceUsd ? `$${item.priceUsd}` : '—', `$${s.priceUsd}`],
+    s.title && ['Tiêu đề', item.title, s.title],
+    s.ownerPhone && ['SĐT chủ', item.ownerContact?.phone || '—', s.ownerPhone],
   ].filter(Boolean) as [string, React.ReactNode, React.ReactNode][];
   return (
     <div className="mt-1.5 p-2 rounded-xl bg-slate-50 space-y-2">

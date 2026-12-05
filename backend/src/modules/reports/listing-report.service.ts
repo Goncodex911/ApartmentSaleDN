@@ -7,7 +7,7 @@ import { AuditActor, AuditService } from '../audit/audit.service.js';
 import { ListingReport } from './listing-report.model.js';
 import { closeOpenReports, refreshVerification, TRUST_STEP } from './report-closing.js';
 import { CreateReportInput, ResolveReportInput } from './listing-report.validation.js';
-import { applySuggestion, suggestMissingInfo } from './missing-info-suggestion.js';
+import { applySuggestion, suggestEdit, suggestMissingInfo } from './missing-info-suggestion.js';
 
 const NOT_FOUND = { status: 404, message: 'Không tìm thấy căn hộ' };
 
@@ -20,6 +20,7 @@ export class ListingReportService {
     // Tài khoản cũ chưa có trường canReport (đọc .lean() không điền mặc định) → chỉ chặn khi bị khóa rõ ràng
     if (!user || user.canReport === false) throw { status: 403, message: 'Quyền báo lỗi của bạn đang bị khóa, vui lòng liên hệ Admin' };
     if (input.reason === 'MISSING_INFO') return suggestMissingInfo(apartment, actor, input.suggestion!, input.note); // Story 21.7
+    if (input.reason === 'EDIT_SUGGESTION') return suggestEdit(apartment, actor, input.suggestion!, input.note); // Story 30.1
 
     const fields = { reason: input.reason, note: input.note || '' };
     const update =
@@ -64,7 +65,7 @@ export class ListingReportService {
     const ids = groups.map((group) => group._id);
     const [apartments, reports] = await Promise.all([
       // Story 21.7: kèm giá trị hiện tại để Quản lý so với đề xuất bổ sung
-      Apartment.find({ _id: { $in: ids } }).select('title images price priceUsd status verification location.street location.zone attributes.propertyType attributes.bedrooms').lean(),
+      Apartment.find({ _id: { $in: ids } }).select('title images price priceUsd status verification location.street location.zone attributes.propertyType attributes.bedrooms ownerContact.phone').lean(),
       ListingReport.find({ apartmentId: { $in: ids }, status: 'OPEN' }).sort({ createdAt: -1 }).populate('reporterId', 'name ctvCode trustScore').lean(),
     ]);
     const byId = new Map(apartments.map((apartment) => [String(apartment._id), apartment]));

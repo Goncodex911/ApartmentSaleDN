@@ -11,7 +11,7 @@ import { buildLease, extendLease } from './apartment-lease.js';
 import { AuditActor, AuditService } from '../audit/audit.service.js';
 import { diffFields, snapshotFields } from '../audit/audit-diff.js';
 import { closeOpenReports, refreshVerification, TRUST_STEP } from '../reports/report-closing.js';
-import { REPORT_REASONS, type ReportReason } from '../reports/listing-report.model.js';
+import { REPORT_REASONS, SUGGESTION_REASONS, type ReportReason } from '../reports/listing-report.model.js';
 import { isValidDanangCoordinates } from '../../utils/google-maps.js';
 
 // Story 13.3: đối tượng ghi nhật ký
@@ -112,7 +112,8 @@ export class ApartmentService {
   }
 
   // Cập nhật căn hộ (Chỉ chủ căn hộ hoặc Admin)
-  static async update(id: string, data: UpdateApartmentInput, user: AuditActor) {
+  // keepReview (Story 30.1): sửa nhanh 1 trường ở chi tiết căn → KHÔNG coi là đã kiểm tra cả tin AI
+  static async update(id: string, data: UpdateApartmentInput, user: AuditActor, { keepReview = false } = {}) {
     const apartment = await findOr404(id);
     if (data.location) await prepareLocation(data.location, apartment.location);
     const before = {
@@ -133,7 +134,7 @@ export class ApartmentService {
     const fieldsBefore = snapshotFields(apartment, updates.map(([path]) => path)); // Story 16.2: nhật ký trường đã đổi
     for (const [path, value] of updates) apartment.set(path, value === null ? undefined : value);
     // Quản lý đã mở form và lưu lại → coi như đã kiểm tra tin AI (Story 13.6)
-    apartment.set({ needsReview: false, reviewReason: undefined });
+    if (!keepReview) apartment.set({ needsReview: false, reviewReason: undefined });
     await apartment.save();
     await this.closeFixedReports(apartment, user.id, before);
     // Story 11.4: báo CTV đang mở app khi đổi trạng thái hoặc giảm giá (tăng giá không báo)
@@ -159,8 +160,9 @@ export class ApartmentService {
     if (JSON.stringify([apartment.ownerContact?.phone, apartment.ownerContact?.name]) !== before.owner) fixed.push('UNREACHABLE');
     // Story 21.7: đề xuất bổ sung tự đóng KHÔNG cộng điểm khi căn đã đủ thông tin (người khác bổ sung) hoặc hết trống
     if (taken || !missingFields(apartment).length) await closeOpenReports(apartment._id, actorId, 'RESOLVED', { reasons: ['MISSING_INFO'] });
+    if (taken) await closeOpenReports(apartment._id, actorId, 'RESOLVED', { reasons: ['EDIT_SUGGESTION'] }); // Story 30.1: căn hết trống → đề xuất sửa hết ý nghĩa
     if (!taken && !fixed.length) return;
-    const reportReasons = REPORT_REASONS.filter((reason) => reason !== 'MISSING_INFO');
+    const reportReasons = REPORT_REASONS.filter((reason) => !SUGGESTION_REASONS.includes(reason));
     const closed = await closeOpenReports(apartment._id, actorId, 'RESOLVED', { reasons: taken ? reportReasons : fixed, trustDelta: TRUST_STEP });
     if (closed) apartment.verification = (await refreshVerification(apartment)).verification; // Đồng bộ bản trong bộ nhớ (đã ghi DB)
   }
