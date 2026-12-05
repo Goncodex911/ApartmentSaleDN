@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useReducer, useState } from 'react';
 import { AlertTriangle, BookOpen, CheckCircle2, CircleHelp, KeyRound, MinusCircle, RefreshCw, XCircle, LucideIcon } from 'lucide-react';
 import { ServiceState, ServiceStatus } from '../../api/adminApi.js';
 import { BottomSheet } from '../layout/BottomSheet.js';
 import { Button } from '../ui/Button.js';
 import { timeAgo } from '../../utils/format.js';
 import { SERVICE_INFO } from './serviceGuides.js';
+import { ackOf, acknowledge, unacknowledge } from './incidentAck.js';
 
 // Nhãn chữ + icon + màu (không chỉ dùng màu) — Story 16.8a
 export const STATE_STYLE: Record<ServiceState, { label: string; icon: LucideIcon; className: string }> = {
@@ -22,6 +23,15 @@ export const ServiceCard: React.FC<{ status: ServiceStatus; checking: boolean; o
   const info = SERVICE_INFO[status.service];
   const style = STATE_STYLE[status.state];
   const needsAction = status.state === 'KEY_INVALID' || status.state === 'DOWN' || status.state === 'NOT_CONFIGURED';
+  // Story 29.3: "Đã biết" lưu ở localStorage → bấm xong tự vẽ lại thẻ
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  const isIncident = status.state === 'KEY_INVALID' || status.state === 'DOWN';
+  const ack = isIncident ? ackOf(status) : undefined;
+  const toggleAck = () => {
+    if (ack) unacknowledge(status.service);
+    else acknowledge(status);
+    refresh();
+  };
 
   return (
     <li className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
@@ -30,9 +40,12 @@ export const ServiceCard: React.FC<{ status: ServiceStatus; checking: boolean; o
           <h2 className="font-semibold text-slate-900">{info.label}</h2>
           <p className="text-xs text-slate-600">{info.purpose}</p>
         </div>
-        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-semibold ${style.className}`}>
-          <style.icon className="w-3.5 h-3.5" aria-hidden /> {style.label}
-        </span>
+        <div className="flex flex-wrap items-center gap-1">
+          {ack && <span className="px-2 py-0.5 rounded-full border border-slate-300 bg-slate-100 text-xs font-semibold text-slate-700">Đã biết · {timeAgo(ack.at)}</span>}
+          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-semibold ${style.className}`}>
+            <style.icon className="w-3.5 h-3.5" aria-hidden /> {style.label}
+          </span>
+        </div>
       </div>
 
       {status.state === 'KEY_INVALID' && <p role="alert" className="text-sm font-medium text-rose-800">API key của {info.label} không hợp lệ hoặc đã hết hạn.</p>}
@@ -53,6 +66,9 @@ export const ServiceCard: React.FC<{ status: ServiceStatus; checking: boolean; o
         <Button size="sm" variant={needsAction ? 'primary' : 'ghost'} icon={BookOpen} onClick={() => setGuideOpen(true)}>
           {status.state === 'KEY_INVALID' ? 'Xem cách lấy key mới' : 'Hướng dẫn cấu hình'}
         </Button>
+        {isIncident && (
+          <Button size="sm" variant="ghost" onClick={toggleAck}>{ack ? 'Bỏ đánh dấu' : 'Đã biết'}</Button>
+        )}
       </div>
 
       {guideOpen && (

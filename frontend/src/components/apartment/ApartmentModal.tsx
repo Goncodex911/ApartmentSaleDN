@@ -7,6 +7,7 @@ import { PhotoUploader, MediaValue } from './PhotoUploader.js';
 import { splitMedia } from '../../utils/media.js';
 import { LocationSection, toLocationForm, fromLocationForm, isLocationComplete } from './LocationSection.js';
 import { MarketField, toMarketForm, fromMarketForm } from './MarketFieldsSection.js';
+import { PriceField } from './PriceField.js';
 import { AmenitiesSection } from './AmenitiesSection.js';
 import { Field, FormSection, inputClass, numberOr, textOr } from './formFields.js';
 import { AmenityKey, amenityKeysOf, amenityPayload } from '../../utils/amenities.js';
@@ -226,11 +227,11 @@ export const ApartmentModal: React.FC<ApartmentModalProps> = ({ initialData, onC
               <LocationSection value={location} onChange={setLocation} saved={initialData?.location} missing={addressMissing} />
               <MarketField field="beach" value={market} onChange={setMarket} />
               <FormSection title="Giá thuê">
-                <div className="grid grid-cols-2 gap-3 items-end">
+                <div className="grid grid-cols-2 gap-3 items-start">
                   <Field label="Giá thuê (đ/tháng)" required missing={priceMissing}>
-                    <input type="number" inputMode="numeric" min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="8000000" className={inputClass} />
+                    <PriceField value={price} onChange={setPrice} />
                   </Field>
-                  <MarketField field="usd" value={market} onChange={setMarket} />
+                  <MarketField field="usd" value={market} onChange={setMarket} vndPrice={Number(price)} />
                 </div>
               </FormSection>
               <MarketField field="lease" value={market} onChange={setMarket} />

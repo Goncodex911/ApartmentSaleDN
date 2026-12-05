@@ -8,7 +8,7 @@ import { formatVnd } from '../../utils/format.js';
 import { thumbSizeUrl } from '../../utils/cloudinaryImage.js';
 import { Badge } from '../ui/Badge.js';
 import { Button } from '../ui/Button.js';
-import { fieldClass } from '../ui/Input.js';
+import { PriceField } from '../apartment/PriceField.js';
 
 /**
  * 1 căn trong hàng đợi kiểm duyệt (Story 13.6): ảnh nhỏ, giá, số người báo theo lý do, chi tiết từng người báo,
@@ -105,7 +105,7 @@ export const ModerationCard: React.FC<{ item: ModerationItem; onResolve: (action
         <p className="text-sm text-slate-600">Căn của Quản lý khác — chỉ Quản lý của căn hoặc Admin được xử lý.</p>
       ) : mode === 'price' ? (
         <form
-          className="flex gap-2"
+          className="flex flex-wrap items-start gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             const value = Number(price);
@@ -116,12 +116,9 @@ export const ModerationCard: React.FC<{ item: ModerationItem; onResolve: (action
             run({ action: 'UPDATE_PRICE', price: value });
           }}
         >
-          <label className="flex-1">
+          <label className="flex-1 min-w-[12rem]">
             <span className="sr-only">Giá mới</span>
-            <input type="number" inputMode="numeric" min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Giá mới (đ/tháng)" autoFocus className={fieldClass} />
-            {Number(price) > 0 && Number(price) < MIN_REASONABLE_PRICE && (
-              <span className="block mt-1 text-xs text-amber-700">Giá có vẻ quá thấp — nhập đầy đủ, VD 6000000</span>
-            )}
+            <PriceField value={price} onChange={setPrice} placeholder="Giá mới, VD 6 (triệu)" autoFocus />
           </label>
           <Button type="submit" loading={busy} disabled={!(Number(price) > 0)}>Lưu giá</Button>
           <Button variant="ghost" onClick={() => setMode('idle')}>Hủy</Button>

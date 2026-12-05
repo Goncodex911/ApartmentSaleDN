@@ -9,6 +9,8 @@ import { OTHER_ZONE, PROPERTY_TYPES, ZONES } from '../../utils/danang.js';
 import { Field, ToggleChip } from './formFields.js';
 import { AddressSearchField } from './AddressSearchField.js';
 import { RoomCountPicker } from './RoomCountPicker.js';
+import { PriceField } from './PriceField.js';
+import { UsdHint } from './UsdHint.js';
 
 const LocationPicker = lazy(() => import('./LocationPicker.js').then((m) => ({ default: m.LocationPicker })));
 const PICKABLE_ZONES = ZONES.filter((zone) => zone !== OTHER_ZONE); // "Khác" bắt chọn quận → để Quản lý tự nhập
@@ -106,12 +108,13 @@ export const SuggestMissingInfoSheet: React.FC<{ apartment: Apartment; onSent: (
         )}
 
         {missing.includes('PRICE') && (
-          <div className="grid grid-cols-2 gap-3 items-end">
+          <div className="grid grid-cols-2 gap-3 items-start">
             <Field label="Giá thuê (đ/tháng)">
-              <input type="number" inputMode="numeric" min={0} value={form.price} onChange={(e) => set({ price: e.target.value })} placeholder="8000000" className={fieldClass} />
+              <PriceField value={form.price} onChange={(price) => set({ price })} />
             </Field>
             <Field label="Hoặc giá USD">
               <input type="number" inputMode="numeric" min={0} value={form.priceUsd} onChange={(e) => set({ priceUsd: e.target.value })} placeholder="320" className={fieldClass} />
+              <UsdHint usd={form.priceUsd} vnd={Number(form.price)} onFill={(priceUsd) => set({ priceUsd })} />
             </Field>
           </div>
         )}
