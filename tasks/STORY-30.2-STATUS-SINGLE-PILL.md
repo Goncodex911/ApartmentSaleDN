@@ -41,3 +41,5 @@ Chỉ frontend, không đổi API.
 ## DoD
 - Build + test chạy qua; test cho `usePressGestures` (chạm 2 lần, giữ đủ / chưa đủ 0,6 giây, kéo ra hủy).
 - Thử trên điện thoại: chạm 2 lần không phóng to trang, giữ không bật menu "Sao chép" của trình duyệt.
+
+> **Đã hoàn tác ở Story 31.2** (06/12/2026): người dùng muốn giữ thanh trượt 4 ô của Story 28.1.

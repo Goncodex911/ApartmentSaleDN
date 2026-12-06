@@ -5,7 +5,7 @@ import { splitMedia, videoPoster } from '../../utils/media.js';
 import { Apartment } from '../../api/apartmentApi.js';
 import { User } from '../../api/authApi.js';
 import { StatusBadge } from './StatusBadge.js';
-import { EditableOwner, EditableTitle } from './DetailQuickEdit.js';
+import { EditableOwner, EditablePrice, EditableTitle } from './DetailQuickEdit.js';
 import { ListingHealthSection } from './ListingHealthSection.js';
 import { LeaseSection } from './LeaseSection.js';
 import { DetailActionBar } from './DetailActionBar.js';
@@ -13,7 +13,7 @@ import { Lang, getShareLang, setShareLang } from '../../utils/shareLang.js';
 import { X, MapPin, Maximize2, AlertTriangle } from 'lucide-react';
 import { Button } from '../ui/Button.js';
 import { SheetGrabber, SheetModal } from '../layout/SheetModal.js';
-import { marketLabels, missingText, roomParts, usdText, zoneText } from '../../utils/apartmentLabels.js';
+import { marketLabels, missingText, roomParts, zoneText } from '../../utils/apartmentLabels.js';
 import { amenityLabels } from '../../utils/amenities.js';
 
 interface ApartmentDetailModalProps {
@@ -200,11 +200,7 @@ export const ApartmentDetailModal: React.FC<ApartmentDetailModalProps> = ({
               )}
 
               <div>
-                <p className="text-2xl font-bold text-slate-900">
-                  {formatVnd(apartment.price)}
-                  <span className="text-sm font-normal text-slate-500">/tháng</span>
-                  {apartment.priceUsd && <span className="ml-2 text-base font-medium text-slate-500">{usdText(apartment.priceUsd)}</span>}
-                </p>
+                <EditablePrice apartment={apartment} canManage={canManage} onChanged={() => onStatusUpdated?.(apartment.status)} />
                 {feeText && <p className="text-sm text-slate-500 mt-1">{feeText}</p>}
               </div>
 

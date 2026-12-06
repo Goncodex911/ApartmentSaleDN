@@ -26,8 +26,13 @@ describe('suggestEdit (Story 30.1)', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ reason: 'EDIT_SUGGESTION', suggestion: { title: 'Căn 2PN gần biển', ownerPhone: '0905123456' } }));
   });
 
-  it('trường khác (giá…) → 400, không tạo', async () => {
-    await expect(suggestEdit(apartment, actor, { price: 1 })).rejects.toMatchObject({ status: 400 });
+  it('đề xuất giá (Story 31.3) → được', async () => {
+    await suggestEdit(apartment, actor, { price: 16_000_000, priceUsd: 640 });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ suggestion: { price: 16_000_000, priceUsd: 640 } }));
+  });
+
+  it('trường ngoài danh sách (vị trí…) → 400, không tạo', async () => {
+    await expect(suggestEdit(apartment, actor, { street: 'Hoàng Kế Viêm' })).rejects.toMatchObject({ status: 400 });
     expect(create).not.toHaveBeenCalled();
   });
 

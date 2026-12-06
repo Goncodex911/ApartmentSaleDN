@@ -224,6 +224,9 @@ export interface MapQAPendingResponse {
   limit: number;
 }
 
+// Story 30.1 / 31.3: trường sửa nhanh ở chi tiết căn (priceUsd null = bỏ giá USD)
+export type QuickPatch = { title?: string; ownerContact?: { phone: string }; price?: number; priceUsd?: number | null };
+
 export const apartmentApi = {
   getApartments: async (params: Record<string, any> = {}) => {
     const res = await apiClient.get('/apartments', { params });
@@ -283,8 +286,8 @@ export const apartmentApi = {
     return res.data;
   },
 
-  // Story 30.1: sửa nhanh 1 trường ở chi tiết căn — không xóa cờ "Cần kiểm tra" của tin AI
-  quickUpdate: async (id: string, data: { title?: string; ownerContact?: { phone: string } }) => {
+  // Story 30.1 / 31.3: sửa nhanh 1 trường ở chi tiết căn — không xóa cờ "Cần kiểm tra" của tin AI
+  quickUpdate: async (id: string, data: QuickPatch) => {
     const res = await apiClient.put(`/apartments/${id}?quick=1`, data);
     return res.data;
   },

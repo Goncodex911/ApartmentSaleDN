@@ -9,6 +9,7 @@ import { splitMedia } from '../../utils/media.js';
 import { CopyShareButton } from './CopyShareButton.js';
 import { MultiChannelSharePopover } from './MultiChannelSharePopover.js';
 import { ShareLinkButton } from './ShareLinkButton.js';
+import { SendToCustomerButton } from './SendToCustomerButton.js';
 import { CardPhotoCarousel } from './CardPhotoCarousel.js';
 import { beachDistanceText, missingText, roomParts, zoneText } from '../../utils/apartmentLabels.js';
 import { LiveTag } from '../../hooks/useApartmentSearch.js';
@@ -82,6 +83,7 @@ export const ApartmentCard: React.FC<ApartmentCardProps> = ({ apartment, current
     <div className="flex gap-1.5 shrink-0">
       <MultiChannelSharePopover apartment={apartment} ctv={currentUser} compact />
       <CopyShareButton apartment={apartment} ctv={currentUser} compact />
+      <SendToCustomerButton apartment={apartment} ctv={currentUser} />
       {layout === 'card' && <ShareLinkButton apartmentId={apartment._id} disabled={apartment.status === 'RENTED'} compact />}
     </div>
   );

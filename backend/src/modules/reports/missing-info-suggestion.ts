@@ -22,10 +22,10 @@ export async function suggestMissingInfo(apartment: IApartment, actor: AuditActo
   await createSuggestion(apartment, actor, 'MISSING_INFO', suggestion, note, 'CTV đề xuất bổ sung thông tin căn');
 }
 
-/** Story 30.1: CTV nhấp 2 lần vào Tiêu đề / SĐT chủ ở chi tiết căn → đề xuất sửa (không có quyền sửa căn). */
-const EDIT_KEYS = new Set(['title', 'ownerPhone']);
+/** Story 30.1 / 31.3: CTV nhấp 2 lần vào Tiêu đề / SĐT chủ / Giá ở chi tiết căn → đề xuất sửa (không có quyền sửa căn). */
+const EDIT_KEYS = new Set(['title', 'ownerPhone', 'price', 'priceUsd']); // Story 31.3: thêm giá
 export async function suggestEdit(apartment: IApartment, actor: AuditActor, suggestion: SuggestionInput, note = '') {
-  if (Object.keys(suggestion).some((key) => !EDIT_KEYS.has(key))) throw { status: 400, message: 'Chỉ đề xuất sửa được Tiêu đề hoặc SĐT chủ' };
+  if (Object.keys(suggestion).some((key) => !EDIT_KEYS.has(key))) throw { status: 400, message: 'Chỉ đề xuất sửa được Tiêu đề, SĐT chủ hoặc Giá' };
   await createSuggestion(apartment, actor, 'EDIT_SUGGESTION', suggestion, note, 'CTV đề xuất sửa thông tin căn');
 }
 
