@@ -441,7 +441,7 @@ Khi tính năng hoàn tất, quy trình người dùng sử dụng cực kỳ đ
 * **Bảo vệ tài khoản không bị Telegram khóa / giới hạn (Anti-Ban / Anti-Flood):**
   1. **Giãn cách tự động (Rate Limiter):** Hệ thống lập trình sẵn khoảng chờ (delay) từ **1.5 đến 2.0 giây** giữa mỗi lần tải bài viết và tải ảnh.
   2. **Bắt lỗi `FloodWaitError` thông minh:** Nếu gửi yêu cầu quá nhanh và Telegram trả về mã yêu cầu chờ (ví dụ: chờ 10 giây), hệ thống tự động tạm dừng đúng 10 giây và tiếp tục một cách êm ái, không gây ra lỗi sập hoặc bị đánh cờ spam.
-  3. **Mã hóa phiên đăng nhập:** Chuỗi `sessionString` được mã hóa chuẩn **AES-256** bằng khóa bí mật `JWT_SECRET` trước khi lưu vào MongoDB, chống rò rỉ phiên kể cả khi bị lộ database.
+  3. **Mã hóa phiên đăng nhập:** Chuỗi `sessionString` được mã hóa chuẩn **AES-256-GCM** bằng khóa riêng `SESSION_ENCRYPTION_KEY` (Story 32.2; chưa đặt thì dùng khóa từ `JWT_SECRET`) trước khi lưu vào MongoDB, chống rò rỉ phiên kể cả khi bị lộ database.
 
 ---
 
@@ -451,7 +451,7 @@ Khi tính năng hoàn tất, quy trình người dùng sử dụng cực kỳ đ
 | :--- | :--- | :---: | :--- | :--- |
 | **`TELEGRAM_API_ID`** | Backend (Render / `.env`) | **Có** | ID ứng dụng MTProto Client kết nối máy chủ Telegram | Đăng ký miễn phí tại [my.telegram.org](https://my.telegram.org) |
 | **`TELEGRAM_API_HASH`** | Backend (Render / `.env`) | **Có** | Mã bí mật ứng dụng MTProto Client | Đăng ký miễn phí tại [my.telegram.org](https://my.telegram.org) |
-| **`JWT_SECRET`** | Backend (Render / `.env`) | **Có** | Dùng làm khóa dẫn xuất mã hóa `sessionString` của người dùng | Đã có sẵn từ Epic 01 |
+| **`SESSION_ENCRYPTION_KEY`** | Backend (Render / `.env`) | Nên có | Khóa mã hóa `sessionString` (≥ 32 ký tự, Story 32.2). Để trống = dùng khóa từ `JWT_SECRET` như cũ | Tự tạo: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`; Render Blueprint tự sinh |
 | **Số điện thoại & OTP** | Giao diện Web (`/admin/telegram-scraper`) | Khi dùng | Người dùng tự nhập trên trình duyệt để kết nối | Ứng dụng Telegram cá nhân của người dùng |
 | **Chi phí hàng tháng** | — | — | Toàn bộ giao thức MTProto Client | **0 VND — Miễn phí 100% trọn đời** |
 
@@ -479,7 +479,7 @@ Từ Story 18.1, trang ghi đúng kênh và có nút gửi lại qua SMS / cuộ
 **3. Đã kết nối nhưng bị ngắt (`SESSION_REVOKED`):**
 * Không bấm "Chấm dứt các phiên khác" trong Telegram (sẽ đăng xuất thiết bị "ApartmentDN Web").
 * Phiên mới có thể bị Telegram giới hạn trong 24 giờ đầu — nếu bị ngắt, kết nối lại 1 lần rồi chờ.
-* Đổi `JWT_SECRET` trên Render cũng làm mọi phiên Telegram đã lưu mất hiệu lực (khóa mã hóa phiên dẫn xuất từ biến này).
+* Đổi `SESSION_ENCRYPTION_KEY` làm mọi phiên Telegram đã lưu mất hiệu lực. Đổi `JWT_SECRET` thì **không** ảnh hưởng, miễn là đã đặt `SESSION_ENCRYPTION_KEY` và phiên đã được dùng ít nhất 1 lần sau khi đặt (Story 32.2 tự mã hóa lại phiên cũ).
 
 **4. Đường dự phòng không cần đăng nhập (Story 18.6):** Quản lý / Admin liên kết Bot trong app (`/start <mã>`), sau đó **chuyển tiếp bài hoặc album** từ nhóm BĐS vào chat riêng với Bot → bài được AI bóc tách và nạp vào Bảng hàng với người chuyển tiếp là người phụ trách. Cần `TELEGRAM_BOT_TOKEN` (đã có ở Epic 03) và chỉ 1 máy chủ nhận tin của bot.
 

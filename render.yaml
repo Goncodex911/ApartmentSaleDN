@@ -28,6 +28,8 @@ services:
         generateValue: true
       - key: INGESTION_WEBHOOK_SECRET
         generateValue: true
+      - key: SESSION_ENCRYPTION_KEY # Story 32.2: khóa mã hóa phiên Telegram; phiên cũ tự chuyển sang khóa này
+        generateValue: true
       # ---- Bạn điền khi tạo Blueprint (không lưu trong Git) ----
       - key: CLIENT_URL # URL Netlify, VD https://roommaster.netlify.app (điền tạm rồi sửa ở mục 7)
         sync: false

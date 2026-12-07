@@ -1,6 +1,5 @@
 import { Apartment, IApartment, buildStatusFilter, isPrivilegedRole } from './apartment.model.js';
 import { CreateApartmentInput, UpdateApartmentInput, UpdateStatusInput, AddSubListingInput } from './apartment.validation.js';
-import { uploadBufferToCloudinary } from '../../config/cloudinary.js';
 import { prepareLocation, withStreet } from './apartment-location.js';
 import { missingFields } from './missing-info.js';
 import { Types } from 'mongoose';
@@ -16,6 +15,8 @@ import { isValidDanangCoordinates } from '../../utils/google-maps.js';
 
 // Story 13.3: đối tượng ghi nhật ký
 const auditTarget = (apartment: IApartment) => ({ type: 'APARTMENT' as const, id: apartment._id, title: apartment.title });
+
+const STALE_EDIT = { status: 409, code: 'APARTMENT_CHANGED', message: 'Căn vừa được người khác cập nhật. Tải lại để xem bản mới rồi sửa tiếp.' };
 
 // Story 14.3 — chung kho: mọi Quản lý / ADMIN thao tác được mọi căn (route đã chặn CTV bằng requireRoles)
 async function findOr404(id: string) {
@@ -77,25 +78,6 @@ export class ApartmentService {
     return item;
   }
 
-  // Tải nhiều ảnh/video lên Cloudinary
-  // folder: ảnh CTV đăng tin để riêng (Story 8.6) → dọn ảnh tin bị từ chối / rút mà không đụng ảnh căn trong kho
-  static async uploadMedia(files: Express.Multer.File[], folder = 'apartment_sale/apartments') {
-    if (!files || files.length === 0) {
-      throw { status: 400, message: 'Vui lòng chọn ít nhất một file ảnh hoặc video' };
-    }
-    const uploadPromises = files.map((file) => {
-      const resourceType = file.mimetype.startsWith('video/') ? 'video' : 'image';
-      return uploadBufferToCloudinary(file.buffer, folder, resourceType);
-    });
-    const results = await Promise.all(uploadPromises);
-    return results.map((r) => ({
-      url: r.secure_url,
-      publicId: r.public_id,
-      format: r.format,
-      resourceType: r.resource_type,
-    }));
-  }
-
   // Thêm mới căn hộ (chuẩn hóa vị trí, lấy tọa độ từ link map hoặc ước lượng)
   // extra: dữ liệu nội bộ khi duyệt tin CTV (Story 8.6) — không nhận từ request
   static async create(data: CreateApartmentInput, managerId: string, extra: { submittedBy?: string; imageHashes?: string[] } = {}) {
@@ -113,8 +95,9 @@ export class ApartmentService {
 
   // Cập nhật căn hộ (Chỉ chủ căn hộ hoặc Admin)
   // keepReview (Story 30.1): sửa nhanh 1 trường ở chi tiết căn → KHÔNG coi là đã kiểm tra cả tin AI
-  static async update(id: string, data: UpdateApartmentInput, user: AuditActor, { keepReview = false } = {}) {
+  static async update(id: string, data: UpdateApartmentInput, user: AuditActor, { keepReview = false, expectedUpdatedAt }: { keepReview?: boolean; expectedUpdatedAt?: Date } = {}) {
     const apartment = await findOr404(id);
+    if (expectedUpdatedAt && apartment.updatedAt?.getTime() !== expectedUpdatedAt.getTime()) throw STALE_EDIT; // Story 32.5
     if (data.location) await prepareLocation(data.location, apartment.location);
     const before = {
       status: apartment.status,

@@ -14,6 +14,7 @@ import { realtimeRoutes } from './modules/realtime/realtime.routes.js';
 import { adminRoutes } from './modules/admin/admin.routes.js';
 import { listingReportRoutes } from './modules/reports/listing-report.routes.js';
 import { announcementRoutes } from './modules/announcements/announcement.routes.js';
+import { jobsRoutes } from './modules/jobs/jobs.routes.js';
 import { errorHandler } from './middlewares/error.js';
 import './modules/security/alert-rules.js'; // Story 16.5: gắn bộ phát hiện bất thường vào nhật ký
 
@@ -54,6 +55,7 @@ app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/submissions', submissionRoutes);
 app.use('/api/v1/realtime', realtimeRoutes);
 app.use('/api/v1/admin', adminRoutes); // Epic 13 — khu quản trị (ADMIN)
+app.use('/api/v1/jobs', jobsRoutes); // Story 32.3 — cron-job.org gọi chạy việc định kỳ
 app.use('/api/v1/reports', listingReportRoutes); // Story 13.6 — CTV báo lỗi tin + hàng đợi kiểm duyệt
 
 // Xử lý lỗi tập trung

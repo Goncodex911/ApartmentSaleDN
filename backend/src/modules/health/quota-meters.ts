@@ -35,7 +35,7 @@ async function mongoUsage() {
     const stats = await db.stats();
     const usedMb = (stats.storageSize + stats.indexSize) / MB;
     // Top 5 collection lớn nhất — $collStats có thể bị chặn trên gói M0 → bỏ qua phần này, vẫn trả tổng
-    let collections: { name: string; mb: number }[] | null = null;
+    let collections: { name: string; mb: number }[] | null;
     try {
       const names = (await db.listCollections({}, { nameOnly: true }).toArray()).map((item) => item.name);
       const sizes = await Promise.all(

@@ -8,6 +8,7 @@ import { Button } from '../components/ui/Button.js';
 import { EmptyState } from '../components/ui/EmptyState.js';
 import { Skeleton } from '../components/ui/Skeleton.js';
 import { TILE_URL } from '../utils/mapTiles.js';
+import { vnDayKey } from '../utils/appointments.js';
 
 /** CARTO chỉ kiểm tra được trên trình duyệt (key nằm ở frontend): tải 1 ô bản đồ Đà Nẵng. */
 async function checkCarto(): Promise<ServiceStatus> {
@@ -86,7 +87,14 @@ export const AdminHealthPage: React.FC = () => {
         <Button icon={RefreshCw} loading={checking.length > 1} disabled={!services || checking.length > 0} onClick={() => check()}>Kiểm tra tất cả</Button>
       </div>
       <p className="text-sm text-slate-600">
-        Trạng thái lấy từ lần gọi thật gần nhất của hệ thống và lần bấm kiểm tra. Việc hằng ngày (nhắc tái ký, dọn ảnh, dọn Thùng rác) chạy gần nhất: {jobsLastRun ?? 'chưa ghi nhận'}.
+        Trạng thái lấy từ lần gọi thật gần nhất của hệ thống và lần bấm kiểm tra. Việc hằng ngày (nhắc tái ký, dọn ảnh, dọn Thùng rác) chạy gần nhất:{' '}
+        {services && jobsLastRun !== vnDayKey(new Date()) ? (
+          // Story 32.3: hôm nay chưa chạy → cron gọi /jobs/tick đang hỏng
+          <span className="font-semibold text-amber-700">{jobsLastRun ?? 'chưa ghi nhận'} — hôm nay chưa chạy, kiểm tra job cron-job.org gọi /api/v1/jobs/tick</span>
+        ) : (
+          jobsLastRun ?? 'chưa ghi nhận'
+        )}
+        .
       </p>
       {error && <p role="alert" className="p-3 rounded-xl bg-rose-50 text-sm text-rose-700">{error}</p>}
       {renderBody()}

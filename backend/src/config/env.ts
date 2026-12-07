@@ -18,3 +18,10 @@ if (!process.env.JWT_SECRET) {
 }
 
 export const JWT_SECRET = process.env.JWT_SECRET;
+
+// Story 32.2: khóa mã hóa phiên Telegram, tách khỏi JWT_SECRET. Chưa đặt → tạm dùng khóa từ JWT_SECRET như cũ
+export const SESSION_ENCRYPTION_KEY = process.env.SESSION_ENCRYPTION_KEY || undefined;
+if (SESSION_ENCRYPTION_KEY && SESSION_ENCRYPTION_KEY.length < 32) {
+  throw new Error('SESSION_ENCRYPTION_KEY phải dài ít nhất 32 ký tự');
+}
+if (!SESSION_ENCRYPTION_KEY) console.warn('[Cấu hình] Chưa đặt SESSION_ENCRYPTION_KEY — phiên Telegram đang dùng khóa từ JWT_SECRET');

@@ -126,25 +126,28 @@ Cấu hình build nằm sẵn trong code, **không cần chỉnh trong giao di�
 1. Render → service → **Environment** → sửa `CLIENT_URL` = URL Netlify ở Bước 6 (VD `https://roommaster.netlify.app`, **không** có dấu `/` ở cuối) → **Save** (Render tự deploy lại).
 2. Mở `https://roommaster.netlify.app/api/v1/health`, phải thấy `{"status":"OK"}`. Như vậy là việc chuyển tiếp `/api` sang Render đã hoạt động.
 
-## 8. Giữ Backend luôn thức (cron-job.org)
+## 8. Giữ Backend luôn thức + chạy lịch (cron-job.org)
+
+> Story 32.3 (07/12/2026): job gọi `POST /api/v1/jobs/tick` thay cho `GET /health` → vừa giữ Render thức, vừa chạy việc hằng ngày
+> (nhắc tái ký, dọn Thùng rác…) và nhắc lịch hẹn **kể cả khi không ai mở app**. Trang Quản trị → Sức khỏe hệ thống báo màu cam nếu hôm nay việc hằng ngày chưa chạy.
 
 > Story 26.1 (03/12/2026): workflow GitHub `keep-render-awake.yml` (cron 10 phút) đo thực tế chỉ chạy **19 / ~1.000 lần trong 7 ngày**
 > — GitHub tự giãn lịch hàng giờ → Render vẫn ngủ. Nguồn giữ thức chính là **cron-job.org**; workflow GitHub chỉ còn là dự phòng (30 phút).
 
 1. Đăng ký miễn phí tại **https://cron-job.org** → xác nhận email → đăng nhập.
 2. **Cronjobs → Create cronjob**, tab **Common**:
-   * Title: `ApartmentDN - giu may chu thuc`
-   * URL: `https://<ten-service>.onrender.com/api/v1/health` (hiện tại `https://roommaster-api-0keh.onrender.com/api/v1/health` — sau `api-` là **số 0**)
+   * Title: `ApartmentDN - giu may chu thuc + chay lich`
+   * URL: `https://<ten-service>.onrender.com/api/v1/jobs/tick` (hiện tại `https://roommaster-api-0keh.onrender.com/api/v1/jobs/tick` — sau `api-` là **số 0**)
    * Bật **Enable job** và **Save responses in job history**
    * Execution schedule: **Every 5 minutes**
 3. Tab **Notifications**: bật **execution of the cronjob fails** (Notify after **3** subsequent failures) và **the cronjob will be disabled because of too many failures**.
-4. Tab **Advanced**: Request method `GET`, Timeout **30** giây, bật **Treat redirects with HTTP 3xx status code as success**. Time zone để UTC.
-5. Bấm **TEST RUN** → phải thấy **HTTP 200** và `"status":"OK"` (timeout = máy chủ đang ngủ, đợi 1 phút chạy lại) → **CREATE**.
+4. Tab **Advanced**: Request method **`POST`**, thêm header **`x-webhook-secret`** = giá trị `INGESTION_WEBHOOK_SECRET` (Render → Environment), Timeout **30** giây, bật **Treat redirects with HTTP 3xx status code as success**. Time zone để UTC.
+5. Bấm **TEST RUN** → phải thấy **HTTP 200** và `"success":true` (401 = sai header secret) (timeout = máy chủ đang ngủ, đợi 1 phút chạy lại) → **CREATE**.
 6. Kiểm tra sau 24 giờ:
    * cron-job.org → job → **History**: các lần gọi cách nhau 5 phút, đều 200.
    * Render → **Logs** (Last 24 hours): **không** còn dòng `[Server] Đang dừng máy chủ...` ngoài các lần deploy.
 
-Không lưu thông tin tài khoản cron-job.org trong repo. URL health không cần đăng nhập, không đụng dữ liệu.
+Không lưu thông tin tài khoản cron-job.org và giá trị secret trong repo. `/jobs/tick` chỉ chạy việc định kỳ (gọi nhiều lần không chạy trùng); workflow GitHub dự phòng vẫn gọi `/health`.
 
 ## 9. Telegram Bot
 

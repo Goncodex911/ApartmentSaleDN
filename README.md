@@ -63,7 +63,7 @@ Hệ thống quản lý kho căn hộ cho thuê tại **Đà Nẵng** dành cho 
 | Lớp | Công nghệ |
 |---|---|
 | **Runtime & Ngôn ngữ** | Node.js `>= 22.2`, TypeScript `5.7`, ESM (`"type": "module"`) |
-| **Backend** | Express `4`, MongoDB + Mongoose `8`, Zod `4`, JWT (`jsonwebtoken`), `bcryptjs`, Multer, Sharp `0.35`, Cloudinary SDK, GramJS (`telegram`) |
+| **Backend** | Express `4`, MongoDB + Mongoose `8`, Zod `4`, JWT (`jsonwebtoken`), `bcryptjs`, Sharp `0.35`, Cloudinary SDK, GramJS (`telegram`) |
 | **Frontend** | React `18`, TypeScript, Vite `6`, React Router `7`, Tailwind CSS `3`, Axios, Leaflet, Lucide React, `qrcode`, `vite-plugin-pwa` (Workbox) |
 | **AI & Bản đồ** | Google Gemini API (`gemini-3.5-flash-lite` / fallback `gemini-3.5-flash`), OpenStreetMap Nominatim, CARTO Basemaps |
 | **Kiểm thử & Build** | Vitest `3`, `tsx`, Docker (multi-stage Nginx + Node) |
@@ -77,7 +77,7 @@ AppartmentSaleProject/
 ├── backend/
 │   ├── src/
 │   │   ├── config/          # Nạp .env, kết nối MongoDB, Cloudinary, tỷ giá USD/VND
-│   │   ├── middlewares/     # Auth JWT, RBAC, rate-limit, multer upload, webhook secret, error handler
+│   │   ├── middlewares/     # Auth JWT, RBAC, rate-limit, webhook secret, error handler
 │   │   ├── modules/
 │   │   │   ├── admin/       # Dashboard stats, hiệu suất CTV, cấu hình hệ thống
 │   │   │   ├── announcements/ # Thông báo chung ghim đầu Bảng hàng

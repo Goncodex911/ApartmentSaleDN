@@ -103,9 +103,9 @@ export class SubmissionService {
     const submission = await ListingSubmission.findOneAndUpdate({ _id: id, status: 'PENDING' }, { $set: claim }, { new: true });
     if (!submission) throw await this.notFoundOrHandled({ _id: id });
 
+    let apartmentId; // Có giá trị = căn đã tạo / đã gộp xong
     try {
       const data = structuredClone(submission.data);
-      let apartmentId;
       if (mergeInto) {
         const master = await Apartment.findById(mergeInto);
         if (!master) throw { status: 404, message: 'Không tìm thấy căn để gộp' };
@@ -125,8 +125,13 @@ export class SubmissionService {
       await submission.save();
     } catch (err) {
       // Lỗi khi tạo / gộp căn → trả tin về Chờ duyệt để Quản lý thử lại
-      await ListingSubmission.updateOne({ _id: id }, { $set: { status: 'PENDING' }, $unset: { reviewedBy: 1, reviewedAt: 1 } });
-      throw err;
+      if (!apartmentId) {
+        await ListingSubmission.updateOne({ _id: id }, { $set: { status: 'PENDING' }, $unset: { reviewedBy: 1, reviewedAt: 1 } });
+        throw err;
+      }
+      // Story 32.4: căn đã vào kho, chỉ lỗi khi lưu tin → giữ "Đã duyệt" (trả về Chờ duyệt thì duyệt lại sẽ sinh căn trùng)
+      await ListingSubmission.updateOne({ _id: id }, { $set: { apartmentId, merged: Boolean(mergeInto) } }).catch(() => undefined);
+      throw { status: 500, message: 'Đã tạo căn nhưng chưa lưu xong trạng thái tin — tải lại trang để kiểm tra' };
     }
 
     notifySafely(

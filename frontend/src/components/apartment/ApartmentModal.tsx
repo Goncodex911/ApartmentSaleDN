@@ -93,7 +93,7 @@ export const ApartmentModal: React.FC<ApartmentModalProps> = ({ initialData, onC
       if (onSave) await onSave(payload);
       else {
         const result = isEdit
-          ? await apartmentApi.updateApartment(initialData!._id, payload)
+          ? await apartmentApi.updateApartment(initialData!._id, payload, initialData!.updatedAt)
           : await apartmentApi.createApartment(payload);
         onSuccess?.(result.data);
         // Story 20.5: link Google Maps không đọc được → toạ độ chỉ ước lượng, Chỉ đường vẫn mở theo link
@@ -109,6 +109,10 @@ export const ApartmentModal: React.FC<ApartmentModalProps> = ({ initialData, onC
       return true;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Có lỗi xảy ra khi lưu căn hộ');
+      // Story 32.5: người khác vừa sửa căn → giữ nguyên chữ đang nhập, cho chọn tải lại bản mới
+      if (err.response?.data?.code === 'APARTMENT_CHANGED') {
+        toast.error('Căn vừa được người khác cập nhật', { action: { label: 'Tải lại', onClick: () => window.location.reload() }, duration: 10_000 });
+      }
       return false;
     } finally {
       setLoading(false);

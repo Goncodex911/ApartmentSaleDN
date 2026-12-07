@@ -38,7 +38,7 @@ export const headlineEn = ({ attributes, ...listing }: Pick<ListingInfo, 'attrib
 };
 
 // Từ tiếng Việt (sau khi tách dấu NFD): có đ hoặc dấu phụ / dấu thanh (ă â ê ô ơ ư, sắc huyền hỏi ngã nặng)
-const VIETNAMESE_WORD = /[đ\u0300-\u036f]/i;
+const VIETNAMESE_WORD = /đ|[\u0300-\u036f]/i;
 
 /**
  * Tiêu đề gửi khách / trang khách bản tiếng Anh: GIỮ NGUYÊN tiêu đề trong hệ thống nếu tiêu đề viết tiếng Anh

@@ -48,7 +48,7 @@ interface PushData {
 }
 
 self.addEventListener('push', (event) => {
-  let data: PushData = {};
+  let data: PushData;
   try {
     data = event.data?.json() ?? {};
   } catch {

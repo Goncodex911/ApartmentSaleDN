@@ -3,6 +3,7 @@ import { findSimilarApartment, summarizeDuplicate } from '../dedup/similar-apart
 import {
   createApartmentSchema,
   updateApartmentSchema,
+  expectedUpdatedAtSchema,
   updateStatusSchema,
   renewLeaseSchema,
   addSubListingSchema,
@@ -26,14 +27,7 @@ const mapWarnings = (body: { location?: { mapUrl?: string | null } }, saved: { l
   body.location?.mapUrl && saved.location?.geoPrecision !== 'EXACT' ? ['MAP_URL_UNRESOLVED'] : undefined;
 
 export class ApartmentController {
-  // Upload nhiều hình ảnh/video lên Cloudinary
-  static uploadMedia = asyncHandler(async (req, res) => {
-    const folder = isPrivilegedRole(req.user?.role) ? undefined : SUBMISSION_MEDIA_FOLDER;
-    const data = await ApartmentService.uploadMedia(req.files as Express.Multer.File[], folder);
-    res.status(200).json({ success: true, message: 'Tải media lên Cloudinary thành công', data });
-  });
-
-  // Story 10.2 / 14.5: chữ ký tải thẳng lên Cloudinary, 1 chữ ký = 1 file (tối đa 10 / lần), thư mục theo vai trò như /upload-media
+  // Story 10.2 / 14.5: chữ ký tải thẳng lên Cloudinary, 1 chữ ký = 1 file (tối đa 10 / lần); ảnh tin CTV để thư mục riêng (Story 8.6)
   static uploadSignature = asyncHandler(async (req, res) => {
     const folder = isPrivilegedRole(req.user?.role) ? APARTMENT_MEDIA_FOLDER : SUBMISSION_MEDIA_FOLDER;
     const { count } = uploadSignatureSchema.parse(req.body ?? {});
@@ -84,7 +78,8 @@ export class ApartmentController {
   // Cập nhật thông tin căn hộ (cập nhật một phần, không ghi đè trường không gửi lên)
   static update = asyncHandler(async (req, res) => {
     const keepReview = req.query.quick === '1'; // Story 30.1: sửa nhanh tại chỗ
-    const data = await ApartmentService.update(apartmentId(req), updateApartmentSchema.parse(req.body), auditActor(req), { keepReview });
+    const expectedUpdatedAt = expectedUpdatedAtSchema.parse(req.body?.expectedUpdatedAt);
+    const data = await ApartmentService.update(apartmentId(req), updateApartmentSchema.parse(req.body), auditActor(req), { keepReview, expectedUpdatedAt });
     res.status(200).json({ success: true, message: 'Cập nhật căn hộ thành công', data, warnings: mapWarnings(req.body, data) });
   });
 
