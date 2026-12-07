@@ -20,7 +20,7 @@ export const WhatsAppPreviewModal: React.FC<WhatsAppPreviewModalProps> = ({
   link,
   onClose,
 }) => {
-  const [content, setContent] = useState(() => buildWhatsAppExpatPost(apartment, ctv, link));
+  const [content] = useState(() => buildWhatsAppExpatPost(apartment, ctv, link));
   const [copied, setCopied] = useState(false);
   const beach = getWalkingDistanceToBeach(apartment.location?.coordinates);
 

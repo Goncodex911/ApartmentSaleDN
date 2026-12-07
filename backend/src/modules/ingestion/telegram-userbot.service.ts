@@ -139,9 +139,15 @@ export class TelegramUserbotService {
       if (!saved?.isActive) return null;
       let session: string;
       try {
-        session = decryptSession(saved.encryptedString, saved.iv, saved.tag);
+        const decrypted = decryptSession(saved.encryptedString, saved.iv, saved.tag);
+        session = decrypted.plain;
+        // Story 32.2: phiên còn mã hóa bằng khóa cũ (từ JWT_SECRET) → lưu lại bằng khóa mới; lỗi thì lần sau thử tiếp
+        if (decrypted.legacy) {
+          const fresh = encryptSession(session);
+          User.updateOne({ _id: userId }, { $set: { 'telegramSession.encryptedString': fresh.encrypted, 'telegramSession.iv': fresh.iv, 'telegramSession.tag': fresh.tag } }).catch(() => undefined);
+        }
       } catch {
-        // Khóa mã hóa đã đổi (đổi JWT_SECRET) hoặc dữ liệu hỏng → phiên không dùng lại được nữa
+        // Khóa mã hóa đã đổi (đổi SESSION_ENCRYPTION_KEY) hoặc dữ liệu hỏng → phiên không dùng lại được nữa
         throw new TelegramUserError('Phiên Telegram đã lưu không đọc được (khóa mã hóa trên máy chủ đã đổi). Vui lòng kết nối lại.', 'TELEGRAM_SESSION_DEAD');
       }
       const client = existing ?? this.newClient(session);
@@ -214,12 +220,12 @@ export class TelegramUserbotService {
         return res?.chats?.[0] || res;
       } catch (err: any) {
         if (err.errorMessage !== 'USER_ALREADY_PARTICIPANT') {
-          throw new Error(`Không thể tham gia nhóm kín qua link mời: ${err.errorMessage || err.message}`);
+          throw new Error(`Không thể tham gia nhóm kín qua link mời: ${err.errorMessage || err.message}`, { cause: err });
         }
         // Đã là thành viên → xem trước link để lấy thông tin nhóm
         const check: any = await client.invoke(new Api.messages.CheckChatInvite({ hash: inviteMatch[1] }));
         if (check?.chat) return check.chat;
-        throw new Error('Bạn đã ở trong nhóm này, hãy chọn nhóm từ danh sách');
+        throw new Error('Bạn đã ở trong nhóm này, hãy chọn nhóm từ danh sách', { cause: err });
       }
     }
 
@@ -232,7 +238,7 @@ export class TelegramUserbotService {
       try {
         return await client.getEntity(BigInt(clean) as any);
       } catch (err: any) {
-        throw new Error(`Không tìm thấy nhóm Telegram (ID: ${clean}). Bạn cần là thành viên của nhóm. ${err.message}`);
+        throw new Error(`Không tìm thấy nhóm Telegram (ID: ${clean}). Bạn cần là thành viên của nhóm. ${err.message}`, { cause: err });
       }
     }
 

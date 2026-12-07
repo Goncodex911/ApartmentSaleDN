@@ -157,6 +157,6 @@ export class AuditService {
     const header = ['Thời gian (UTC)', 'Người thực hiện', 'Vai trò', 'Hành động', 'Mức độ', 'Đối tượng', 'Chi tiết', 'IP', 'Thiết bị'].map(cell).join(',');
     const { page: _page, limit: _limit, ...filters } = query;
     this.log(actor, 'EXPORT_AUDIT_CSV', { type: 'SETTINGS', title: 'Nhật ký hoạt động' }, { filters, rows: rows.length });
-    return `﻿${[header, ...lines].join('\r\n')}`;
+    return `\uFEFF${[header, ...lines].join('\r\n')}`;
   }
 }

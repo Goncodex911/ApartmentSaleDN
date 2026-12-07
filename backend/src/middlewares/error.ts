@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
-import { MulterError } from 'multer';
 import { Error as MongooseError } from 'mongoose';
 
 interface CustomError {
@@ -8,11 +7,6 @@ interface CustomError {
   message?: string;
   code?: number | string;
 }
-
-const MULTER_MESSAGES: Record<string, string> = {
-  LIMIT_FILE_SIZE: 'File vượt quá dung lượng cho phép (25MB)',
-  LIMIT_FILE_COUNT: 'Chỉ được tải tối đa 10 file mỗi lần',
-};
 
 const DB_UNAVAILABLE = /^Mongo(ServerSelection|Network|NetworkTimeout|NotConnected|TopologyClosed)Error$/;
 
@@ -36,10 +30,6 @@ export function errorHandler(err: CustomError | Error, _req: Request, res: Respo
   }
   if (err instanceof MongooseError.ValidationError) {
     sendError(res, 400, Object.values(err.errors).map((e) => e.message).join(', '));
-    return;
-  }
-  if (err instanceof MulterError) {
-    sendError(res, 400, MULTER_MESSAGES[err.code] || 'File tải lên không hợp lệ');
     return;
   }
   if ('code' in err && err.code === 11000) {

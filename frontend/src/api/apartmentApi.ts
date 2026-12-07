@@ -225,6 +225,14 @@ export interface MapQAPendingResponse {
 }
 
 // Story 30.1 / 31.3: trường sửa nhanh ở chi tiết căn (priceUsd null = bỏ giá USD)
+// Story 32.5: updatedAt sau lần lưu gần nhất của chính mình — màn hình có thể chưa tải lại kịp, tránh tự báo nhầm "người khác vừa sửa"
+const ownSaves = new Map<string, string>();
+const rememberOwnSave = (id: string, body: { data?: { updatedAt?: string } }) => body.data?.updatedAt && ownSaves.set(id, body.data.updatedAt);
+const latestSeen = (id: string, seen?: string) => {
+  const own = ownSaves.get(id);
+  return seen && own && own > seen ? own : seen; // Cùng dạng ISO từ máy chủ → so chuỗi = so thời gian
+};
+
 export type QuickPatch = { title?: string; ownerContact?: { phone: string }; price?: number; priceUsd?: number | null };
 
 export const apartmentApi = {
@@ -281,14 +289,17 @@ export const apartmentApi = {
     return res.data;
   },
 
-  updateApartment: async (id: string, data: ApartmentPayload) => {
-    const res = await apiClient.put(`/apartments/${id}`, data);
+  // expectedUpdatedAt (Story 32.5): updatedAt lúc mở form — người khác vừa sửa → 409 APARTMENT_CHANGED
+  updateApartment: async (id: string, data: ApartmentPayload, expectedUpdatedAt?: string) => {
+    const res = await apiClient.put(`/apartments/${id}`, { ...data, expectedUpdatedAt: latestSeen(id, expectedUpdatedAt) });
+    rememberOwnSave(id, res.data);
     return res.data;
   },
 
   // Story 30.1 / 31.3: sửa nhanh 1 trường ở chi tiết căn — không xóa cờ "Cần kiểm tra" của tin AI
-  quickUpdate: async (id: string, data: QuickPatch) => {
-    const res = await apiClient.put(`/apartments/${id}?quick=1`, data);
+  quickUpdate: async (id: string, data: QuickPatch, expectedUpdatedAt?: string) => {
+    const res = await apiClient.put(`/apartments/${id}?quick=1`, { ...data, expectedUpdatedAt: latestSeen(id, expectedUpdatedAt) });
+    rememberOwnSave(id, res.data);
     return res.data;
   },
 
@@ -305,15 +316,6 @@ export const apartmentApi = {
 
   deleteApartment: async (id: string) => {
     const res = await apiClient.delete(`/apartments/${id}`);
-    return res.data;
-  },
-
-  uploadMedia: async (files: File[]) => {
-    const formData = new FormData();
-    files.forEach((file) => formData.append('media', file));
-    const res = await apiClient.post('/apartments/upload-media', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
     return res.data;
   },
 

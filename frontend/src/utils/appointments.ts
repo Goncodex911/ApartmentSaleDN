@@ -3,7 +3,7 @@ import { Lead, ViewingApartment } from '../api/leadApi.js';
 
 // Lịch hẹn xem phòng (Story 27.2): hàm thuần chia nhóm + đếm ngược, tính theo giờ Việt Nam
 const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh';
-const vnDayKey = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: VN_TIME_ZONE }); // "2026-12-05"
+export const vnDayKey = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: VN_TIME_ZONE }); // "2026-12-05"
 
 export const viewingApartmentOf = (lead: Lead): ViewingApartment | undefined =>
   typeof lead.viewingApartmentId === 'object' ? lead.viewingApartmentId : undefined;

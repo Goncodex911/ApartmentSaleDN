@@ -86,6 +86,8 @@ export type CreateApartmentInput = z.infer<typeof createApartmentSchema>;
 // Cập nhật một phần: chỉ các trường gửi lên mới được sửa, trường lồng nhau cũng được phép gửi một phần
 export const updateApartmentSchema = toPatchSchema(createApartmentSchema) as z.ZodType<DeepPartial<CreateApartmentInput>>;
 export type UpdateApartmentInput = DeepPartial<CreateApartmentInput>;
+// Story 32.5: mốc updatedAt client đã thấy khi mở form — lệch DB = người khác vừa sửa → 409
+export const expectedUpdatedAtSchema = z.coerce.date().optional();
 
 // Schema cập nhật nhanh 1-Click trạng thái phòng
 const leaseMonths = z.number().int().refine((value) => (LEASE_STEPS as readonly number[]).includes(value), 'Thời hạn chỉ nhận 1, 3, 6 hoặc 12 tháng');
@@ -135,7 +137,7 @@ export const addSubListingSchema = z.object({
 
 export type AddSubListingInput = z.infer<typeof addSubListingSchema>;
 
-// Story 14.5: số chữ ký tải lên cần xin (1 chữ ký = 1 file), tối đa 10 / lần — khớp giới hạn 10 file của /upload-media
+// Story 14.5: số chữ ký tải lên cần xin (1 chữ ký = 1 file), tối đa 10 / lần — khớp giới hạn 10 file của 1 lần tải
 export const uploadSignatureSchema = z.object({ count: z.number().int().min(1).max(10).default(1) });
 
 // Story 19.3: hiệu chỉnh vị trí — đúng 2 SỐ hữu hạn [kinh độ, vĩ độ] (chuỗi "108.2" trước đây lọt qua rồi lỗi 500)

@@ -50,7 +50,7 @@ export async function loadPendingLogin(userId: string): Promise<PendingLogin | n
   if (!doc) return null;
   return {
     kind: doc.kind as PendingLogin['kind'],
-    session: decryptSession(doc.encryptedSession, doc.iv, doc.tag),
+    session: decryptSession(doc.encryptedSession, doc.iv, doc.tag).plain, // phiên chờ mã chỉ sống vài phút → không cần mã hóa lại
     phone: doc.phone ?? undefined,
     phoneCodeHash: doc.phoneCodeHash ?? undefined,
     delivery: (doc.delivery as Record<string, unknown>) ?? undefined,

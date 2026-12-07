@@ -22,7 +22,12 @@ interface Props {
 function quickSaver({ apartment, canManage, onChanged }: Props) {
   return async (patch: QuickPatch, suggestion: Suggestion) => {
     if (canManage) {
-      await apartmentApi.quickUpdate(apartment._id, patch);
+      try {
+        await apartmentApi.quickUpdate(apartment._id, patch, apartment.updatedAt);
+      } catch (err: any) {
+        if (err.response?.data?.code === 'APARTMENT_CHANGED') onChanged?.(); // Story 32.5: tải bản mới, ô sửa hiện lỗi từ máy chủ
+        throw err;
+      }
       toast.success('Đã lưu');
       onChanged?.();
     } else {
