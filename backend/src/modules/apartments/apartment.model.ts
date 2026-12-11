@@ -139,6 +139,13 @@ const subListingSchema = new Schema<ISubListing>(
   { _id: true, timestamps: false }
 );
 
+// Thứ tự hiển thị trong danh sách (Story 34.1): Trống → Sắp trống → Đã cọc → Đã thuê. Cũng là enum của trường status.
+export const APARTMENT_STATUSES = ['AVAILABLE', 'UPCOMING', 'DEPOSITED', 'RENTED'] as const;
+export const statusRank = (status: string) => (APARTMENT_STATUSES as readonly string[]).indexOf(status);
+// Bước aggregate gắn statusRank; danh sách sắp { statusRank: 1, <thứ tự cũ>, _id: 1 } (_id giữ phân trang ổn định)
+// shortcut: sắp theo trường tính toán nên không dùng được index — ổn với vài nghìn căn; vượt ~50.000 căn thì lưu statusRank vào document và đánh index
+export const STATUS_RANK = { $addFields: { statusRank: { $indexOfArray: [APARTMENT_STATUSES, '$status'] } } };
+
 const apartmentSchema = new Schema<IApartment>(
   {
     title: { type: String, required: true, trim: true },
@@ -201,7 +208,7 @@ const apartmentSchema = new Schema<IApartment>(
     subListings: { type: [subListingSchema], default: [] },
     status: {
       type: String,
-      enum: ['AVAILABLE', 'UPCOMING', 'DEPOSITED', 'RENTED'],
+      enum: APARTMENT_STATUSES,
       default: 'AVAILABLE',
       index: true,
     },

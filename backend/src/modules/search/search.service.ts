@@ -1,4 +1,4 @@
-import { Apartment } from '../apartments/apartment.model.js';
+import { Apartment, STATUS_RANK, statusRank } from '../apartments/apartment.model.js';
 import { ApartmentService } from '../apartments/apartment.service.js';
 import { QueryAnalyzer } from './query-analyzer.js';
 import { GeocodingService, IResolvedLocation } from './geocoding.service.js';
@@ -9,6 +9,7 @@ import { getKnownStreets, matchStreet, streetCondition } from './street-match.js
 // Story 26.4: danh sách KHÔNG gửi trường nặng giao diện không dùng (nội dung tin gốc, ảnh & mã ảnh của từng nguồn).
 // Chi tiết căn (GET /apartments/:id) vẫn trả đầy đủ.
 const LIST_PROJECTION = { imageHashes: 0, 'subListings.rawContent': 0, 'subListings.images': 0 };
+const RANKED_PROJECTION = { ...LIST_PROJECTION, statusRank: 0 };
 
 export interface ISearchOptions {
   q?: string;
@@ -122,7 +123,7 @@ export class SearchService {
     // 5. Fallback tìm kiếm tiêu chuẩn
     if (engineUsed === 'REGEX_FALLBACK' && (!resolvedLandmark || items.length === 0)) {
       [items, total] = await Promise.all([
-        Apartment.find(filter).select(LIST_PROJECTION).sort({ updatedAt: -1 }).skip(skip).limit(limit),
+        Apartment.aggregate([{ $match: filter }, STATUS_RANK, { $sort: { statusRank: 1, updatedAt: -1, _id: 1 } }, { $skip: skip }, { $limit: limit }, { $project: RANKED_PROJECTION }]),
         Apartment.countDocuments(filter),
       ]);
     }
@@ -214,9 +215,11 @@ export class SearchService {
             query: filter,
           },
         },
+        STATUS_RANK,
+        { $sort: { statusRank: 1, distanceMeters: 1, _id: 1 } },
         {
           $facet: {
-            results: [{ $skip: skip }, { $limit: limit }, { $project: LIST_PROJECTION }],
+            results: [{ $skip: skip }, { $limit: limit }, { $project: RANKED_PROJECTION }],
             totalCount: [{ $count: 'count' }],
           },
         },
@@ -249,7 +252,7 @@ export class SearchService {
         return distKm <= radiusKm ? { ...item.toObject(), distanceKm: distKm } : null;
       })
       .filter((x): x is any => x !== null)
-      .sort((a, b) => a.distanceKm - b.distanceKm);
+      .sort((a, b) => statusRank(a.status) - statusRank(b.status) || a.distanceKm - b.distanceKm);
 
     return {
       items: matched.slice(skip, skip + limit),
@@ -281,9 +284,10 @@ export class SearchService {
     ];
     // Áp dụng TOÀN BỘ điều kiện lọc (quận, giá, tiện ích, phân quyền status) — trước đây chỉ lọc status
     if (Object.keys(filter).length > 0) pipeline.push({ $match: filter });
+    pipeline.push({ $addFields: { searchScore: { $meta: 'searchScore' } } }, STATUS_RANK, { $sort: { statusRank: 1, searchScore: -1, _id: 1 } });
     pipeline.push({
       $facet: {
-        results: [{ $skip: skip }, { $limit: limit }, { $project: LIST_PROJECTION }],
+        results: [{ $skip: skip }, { $limit: limit }, { $project: { ...RANKED_PROJECTION, searchScore: 0 } }],
         totalCount: [{ $count: 'count' }],
       },
     });
